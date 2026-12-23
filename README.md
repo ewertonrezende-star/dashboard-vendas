@@ -1,58 +1,59 @@
-# Dashboard de Vendas por Loja
+# Dashboard de Vendas — COOPSINTRA
 
-**Cooperativa Agrícola de Sintra**
+Painel de análise comercial da Cooperativa Agrícola de Sintra, com indicadores, gráficos e comparações de vendas por loja, período, família e produto.
 
-Dashboard interativo de vendas líquidas por loja, com comparativo entre 2025 e o ano atual.
+- **Dashboard:** https://ewertonrezende-star.github.io/dashboard-vendas/
+- **Repositório:** https://github.com/ewertonrezende-star/dashboard-vendas
+- **Branch:** `main`
 
-## Acesso
+## Objetivo
 
-🌐 **[Abrir dashboard](https://ewertonrezende-star.github.io/dashboard-vendas/)**
+Disponibilizar uma visão consolidada da atividade comercial para apoiar a análise de desempenho, acompanhar a evolução das vendas e comparar resultados entre lojas e períodos.
+
+## Áreas do painel
+
+A interface inclui áreas de:
+
+- **Visão Geral** — indicadores globais e evolução.
+- **Topsellers / Famílias** — análise de produtos e famílias com maior desempenho.
+- **Análise de Vendas** — exploração de dados e tendências.
+- **Comparativos** — comparação entre períodos.
+- **Por Loja** — análise individual e comparativa das lojas.
+- **Carregar Dados** — área de atualização/importação dos dados disponibilizada pela aplicação.
 
 ## Funcionalidades
 
-- **KPIs** — YTD do ano atual vs 2025, variação em € e %, total do ano anterior
-- **Gráficos** — Vendas YTD por loja e evolução mensal total
-- **Tabelas** — Comparativo por loja, por mês e detalhe mês × loja
-- **Filtros** — Evolução mensal por loja e detalhe por mês
-- **Carregar dados** — Upload de CSV com as vendas do ano atual (botão ⚙️)
+- Indicadores de vendas e variações.
+- Gráficos de evolução temporal.
+- Rankings e análise de produtos/famílias.
+- Filtros para explorar os dados por loja, período e categoria.
+- Comparação entre lojas e períodos.
+- Importação de dados através das opções disponíveis na interface.
+- Apresentação de valores e quantidades, conforme os dados carregados.
 
-## Lojas incluídas
+## Lojas
 
-Sintra · Colares · Albarraque · Arneiro · Mem Martins · Sabugo
+O painel contempla as lojas da cooperativa, incluindo Albarraque, Arneiro Marinheiro, Colares, Mem Martins, Sintra e Sabugo. A identificação apresentada depende do conjunto de dados carregado.
 
-## Como atualizar os dados
+## Tecnologia e estrutura
 
-1. Clique no botão **⚙️** (canto superior direito)
-2. Descarregue o **modelo CSV** (opcional)
-3. Carregue um ficheiro CSV com o formato:
+- HTML, CSS e JavaScript.
+- Chart.js para gráficos.
+- SheetJS para leitura de folhas de cálculo.
+- Supabase JS para integração com a base de dados configurada.
+- Ficheiro principal: `index.html`.
+- Logótipo: `logo-coopsintra.png.png`.
+- Publicação estática através do GitHub Pages.
 
-```
-Loja;Mês;Líquido
-Sintra;1;77698.99
-Sintra;Janeiro;102835.80
-Colares;3;79870.64
-```
+## Utilização e atualização
 
-- **Loja** — nome da loja  
-- **Mês** — número (1–12) ou nome (Janeiro, Fev, Março…)  
-- **Líquido** — valor em euros (aceita ponto ou vírgula decimal)
+Abrir o dashboard no endereço publicado e utilizar a área **Carregar Dados** para atualizar os dados de análise, seguindo o modelo e as instruções apresentados na própria aplicação.
 
-Os dados de **2025** estão fixos. A comparação é feita automaticamente até ao último mês com dados no ficheiro carregado.
+Antes de carregar um ficheiro, confirmar o período, as lojas, os campos numéricos e a estrutura esperada. Não misturar períodos nem substituir dados históricos sem validação.
 
-## Estrutura do repositório
+## Segurança e manutenção
 
-| Ficheiro       | Descrição                          |
-|----------------|------------------------------------|
-| `index.html`   | Dashboard completo (HTML + JS)     |
-| `README.md`    | Este ficheiro                      |
-
-## Tecnologias
-
-- HTML / CSS / JavaScript
-- [Chart.js](https://www.chartjs.org/) — gráficos
-- GitHub Pages — publicação
-
-## Contacto
-
-Cooperativa Agrícola de Sintra  
-[coopsintra.pt](https://coopsintra.pt)
+- Os dados comerciais são informação interna: não publicar ficheiros de origem no repositório.
+- Não colocar chaves privadas, passwords ou tokens no código.
+- Proteger operações e tabelas através das políticas configuradas no Supabase.
+- Validar totais e filtros após cada alteração ao processo de importação.
