@@ -136,6 +136,11 @@ table{width:100%;border-collapse:collapse;font-size:.82rem}
 th,td{padding:.6rem .7rem;text-align:left;border-bottom:1px solid var(--border)}
 th{color:var(--muted);font-weight:600;font-size:.75rem}
 tr:hover td{background:rgba(255,255,255,.02)}
+.resumo-primavera{min-width:1050px;font-variant-numeric:tabular-nums}
+.resumo-primavera th:not(:first-child),.resumo-primavera td:not(:first-child){text-align:right;white-space:nowrap}
+.resumo-primavera .grupo-trimestre td{color:var(--lime);font-weight:700;background:rgba(163,230,53,.06)}
+.resumo-primavera .subtotal-trimestre td{font-weight:700;border-top:1px solid var(--green2)}
+.resumo-primavera .total-anual td{font-weight:800;border-top:2px solid var(--green);color:var(--text)}
 .pos{color:var(--green)}
 .neg{color:var(--red)}
 .view{display:none}
@@ -265,6 +270,18 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="section-card">
       <div class="section-title">Resumo por Trimestre</div>
       <div class="quarter-grid" id="quarterCards"></div>
+    </div>
+    <div class="section-card">
+      <div class="section-title">Resumo Mensal de Vendas · Primavera</div>
+      <div style="overflow-x:auto">
+        <table id="tabelaResumoPrimavera" class="resumo-primavera">
+          <thead><tr>
+            <th>Mês</th><th>Líq. 2025</th><th>Acum. Líq. 2025</th>
+            <th>Líq. 2026</th><th>Acum. Líq. 2026</th><th>Var. Líq.</th>
+            <th>Var. Líq. [%]</th><th>Var. Acum. Líq.</th><th>Var. Acum. Líq. [%]</th>
+          </tr></thead><tbody></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -1105,6 +1122,49 @@ function renderVisao() {
         '<div class="q-var ' + classeTrimestre + '">' + estadoTrimestre + '</div>' +
         '</div>';
     }).join('');
+  }
+
+  // Tabela mensal no mesmo formato do resumo comparativo exportado pelo Primavera.
+  const tabelaResumo = el('tabelaResumoPrimavera');
+  if (tabelaResumo) {
+    const acum25Tabela = calcAcum(data2025);
+    const acum26Tabela = calcAcum(data2026);
+    const fmt2 = function(v) { return new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)||0); };
+    const fmtVariacao = function(v) { return (v > 0 ? '+' : '') + fmt2(v); };
+    const fmtPercentagem = function(v, base) { return base ? ((v / base) * 100).toFixed(2).replace('.', ',') : '—'; };
+    let htmlResumo = '';
+    quarters.forEach(function(qi) {
+      htmlResumo += '<tr class="grupo-trimestre"><td colspan="9">Trimestre: ' +
+        ({Q1:'1º Trimestre',Q2:'2º Trimestre',Q3:'3º Trimestre',Q4:'4º Trimestre'}[qi.label]) + '</td></tr>';
+      let soma25 = 0, soma26 = 0;
+      for (let i = qi.i0; i <= qi.i1; i++) {
+        const v25 = Number(data2025[i]) || 0;
+        const v26 = Number(data2026[i]) || 0;
+        const dif = v26 - v25;
+        const difAcum = (acum26Tabela[i] || 0) - (acum25Tabela[i] || 0);
+        soma25 += v25;
+        soma26 += v26;
+        htmlResumo += '<tr><td>' + String(i+1).padStart(2,'0') + '-' + MESES[i] +
+          '</td><td>' + fmt2(v25) + '</td><td>' + fmt2(acum25Tabela[i]) +
+          '</td><td>' + fmt2(v26) + '</td><td>' + fmt2(acum26Tabela[i]) +
+          '</td><td class="' + (dif >= 0 ? 'pos' : 'neg') + '">' + fmtVariacao(dif) +
+          '</td><td class="' + (dif >= 0 ? 'pos' : 'neg') + '">' + fmtPercentagem(dif,v25) +
+          '</td><td class="' + (difAcum >= 0 ? 'pos' : 'neg') + '">' + fmtVariacao(difAcum) +
+          '</td><td class="' + (difAcum >= 0 ? 'pos' : 'neg') + '">' + fmtPercentagem(difAcum,acum25Tabela[i]) +
+          '</td></tr>';
+      }
+      const difQ = soma26 - soma25;
+      htmlResumo += '<tr class="subtotal-trimestre"><td>Total do trimestre</td><td>' + fmt2(soma25) +
+        '</td><td>—</td><td>' + fmt2(soma26) + '</td><td>—</td><td>' + fmtVariacao(difQ) +
+        '</td><td>' + fmtPercentagem(difQ,soma25) + '</td><td>—</td><td>—</td></tr>';
+    });
+    const total25Tabela = data2025.reduce(function(a,b){return a+(Number(b)||0);},0);
+    const total26Tabela = data2026.reduce(function(a,b){return a+(Number(b)||0);},0);
+    const difAnual = total26Tabela - total25Tabela;
+    htmlResumo += '<tr class="total-anual"><td>Total anual</td><td>' + fmt2(total25Tabela) +
+      '</td><td>—</td><td>' + fmt2(total26Tabela) + '</td><td>—</td><td>' + fmtVariacao(difAnual) +
+      '</td><td>' + fmtPercentagem(difAnual,total25Tabela) + '</td><td>—</td><td>—</td></tr>';
+    tabelaResumo.querySelector('tbody').innerHTML = htmlResumo;
   }
 }
 
