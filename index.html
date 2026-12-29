@@ -1130,6 +1130,13 @@ function showView(name) {
 }
 
 function atualizarGraficoVisao(lastIdx) {
+  if (!Number.isInteger(lastIdx)) {
+    lastIdx = -1;
+    for (let i = 11; i >= 0; i--) {
+      if ((data2026[i] || 0) > 0 || (data2025[i] || 0) > 0) { lastIdx = i; break; }
+    }
+    if (lastIdx < 0) lastIdx = 0;
+  }
   const selecionados = Array.from(document.querySelectorAll('.ano-grafico-visao:checked'))
     .map(function(input) { return Number(input.value); });
   if (chartMensal) chartMensal.destroy();
@@ -1218,7 +1225,8 @@ function renderVisao() {
   atualizarGraficoVisao(lastIdx);
 
   // Evolução anual (totais do ano completo)
-  const tot23 = (typeof data2023 !== 'undefined' ? data2023 : []).reduce(function(a, b) { return a + (b || 0); }, 0);\n  const tot24 = (typeof data2024 !== 'undefined' ? data2024 : []).reduce(function(a, b) { return a + (b || 0); }, 0);
+  const tot23 = (typeof data2023 !== 'undefined' ? data2023 : []).reduce(function(a, b) { return a + (b || 0); }, 0);
+  const tot24 = (typeof data2024 !== 'undefined' ? data2024 : []).reduce(function(a, b) { return a + (b || 0); }, 0);
   const tot25 = data2025.reduce(function(a, b) { return a + (b || 0); }, 0);
   // 2026: só meses com dados para "parcial", mas no gráfico anual usamos soma dos meses disponíveis
   const tot26 = data2026.reduce(function(a, b) { return a + (b || 0); }, 0);
@@ -1233,8 +1241,8 @@ function renderVisao() {
         labels: ['2023', '2024', '2025', '2026' + (meses26 < 12 ? ' (YTD ' + meses26 + 'm)' : '')],
         datasets: [{
           label: 'Total líquido (€)',
-          data: [tot24, tot25, tot26],
-          backgroundColor: ['#60a5fa', '#f97316', '#22c55e'],
+          data: [tot23, tot24, tot25, tot26],
+          backgroundColor: ['#a78bfa', '#60a5fa', '#f97316', '#22c55e'],
           borderRadius: 6
         }]
       },
