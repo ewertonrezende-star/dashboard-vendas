@@ -404,10 +404,11 @@ tr:hover td{background:rgba(255,255,255,.02)}
           <thead>
             <tr>
               <th>Mês</th>
-              <th>Líq. 2026</th><th>Líq. 2025</th><th>Líq. 2024</th>
+              <th>Líq. 2026</th><th>Líq. 2025</th><th>Líq. 2024</th><th>Líq. 2023</th>
               <th>Var. 26/25 €</th><th>Var. 26/25 %</th>
               <th>Var. 26/24 €</th><th>Var. 26/24 %</th>
-              <th>Acum. 2026</th><th>Acum. 2025</th><th>Acum. 2024</th>
+              <th>Var. 26/23 €</th><th>Var. 26/23 %</th>
+              <th>Acum. 2026</th><th>Acum. 2025</th><th>Acum. 2024</th><th>Acum. 2023</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -1528,29 +1529,36 @@ function renderComparativos() {
   const acum2026 = calcAcum(data2026);
   const acum2025 = calcAcum(data2025);
   const acum2024 = calcAcum(d24);
+  const acum2023 = calcAcum(d23);
   const tbody = document.querySelector('#tableVar tbody');
   if (tbody) {
     tbody.innerHTML = MESES.map(function(m, i) {
-      const v26 = data2026[i] || 0, v25 = data2025[i] || 0, v24 = d24[i] || 0;
+      const v26 = data2026[i] || 0, v25 = data2025[i] || 0, v24 = d24[i] || 0, v23 = d23[i] || 0;
       const comparar = i < mesAtual; // apenas meses completos
       const d1 = v26 - v25, p1 = v25 ? (d1 / v25 * 100) : 0;
       const d2 = v26 - v24, p2 = v24 ? (d2 / v24 * 100) : 0;
+      const d3 = v26 - v23, p3 = v23 ? (d3 / v23 * 100) : 0;
       const indiceAcum = i < mesAtual ? i : mesAtual - 1;
       const acum26Visivel = indiceAcum >= 0 ? fmtEur(acum2026[indiceAcum]) : '—';
       const acum25Visivel = indiceAcum >= 0 ? fmtEur(acum2025[indiceAcum]) : '—';
       const acum24Visivel = indiceAcum >= 0 ? fmtEur(acum2024[indiceAcum]) : '—';
+      const acum23Visivel = indiceAcum >= 0 ? fmtEur(acum2023[indiceAcum]) : '—';
       const variacao = comparar ? fmtEur(d1) : '—';
       const percentagem = comparar ? fmtPct(p1) : '—';
       const variacao24 = comparar ? fmtEur(d2) : '—';
       const percentagem24 = comparar ? fmtPct(p2) : '—';
+      const variacao23 = comparar ? fmtEur(d3) : '—';
+      const percentagem23 = comparar ? fmtPct(p3) : '—';
       return '<tr>' +
         '<td>' + m + (i === mesAtual ? ' *' : '') + '</td>' +
-        '<td>' + fmtEur(v26) + '</td><td>' + fmtEur(v25) + '</td><td>' + fmtEur(v24) + '</td>' +
+        '<td>' + fmtEur(v26) + '</td><td>' + fmtEur(v25) + '</td><td>' + fmtEur(v24) + '</td><td>' + fmtEur(v23) + '</td>' +
         '<td class="' + (comparar ? (d1 >= 0 ? 'pos' : 'neg') : '') + '">' + variacao + '</td>' +
         '<td class="' + (comparar ? (p1 >= 0 ? 'pos' : 'neg') : '') + '">' + percentagem + '</td>' +
         '<td class="' + (comparar ? (d2 >= 0 ? 'pos' : 'neg') : '') + '">' + variacao24 + '</td>' +
         '<td class="' + (comparar ? (p2 >= 0 ? 'pos' : 'neg') : '') + '">' + percentagem24 + '</td>' +
-        '<td>' + (i > mesAtual ? '—' : acum26Visivel) + '</td><td>' + (i > mesAtual ? '—' : acum25Visivel) + '</td><td>' + (i > mesAtual ? '—' : acum24Visivel) + '</td>' +
+        '<td class="' + (comparar ? (d3 >= 0 ? 'pos' : 'neg') : '') + '">' + variacao23 + '</td>' +
+        '<td class="' + (comparar ? (p3 >= 0 ? 'pos' : 'neg') : '') + '">' + percentagem23 + '</td>' +
+        '<td>' + (i > mesAtual ? '—' : acum26Visivel) + '</td><td>' + (i > mesAtual ? '—' : acum25Visivel) + '</td><td>' + (i > mesAtual ? '—' : acum24Visivel) + '</td><td>' + (i > mesAtual ? '—' : acum23Visivel) + '</td>' +
         '</tr>';
     }).join('');
   }
