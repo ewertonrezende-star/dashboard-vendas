@@ -527,52 +527,108 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 async function carregarDoSupabase() {
   try {
-    const { data, error } = await sb.from('dashboard_vendas').select('*').eq('id', 'atual').maybeSingle();
-    if (error) { console.warn('Supabase load:', error.message); return false; }
-    if (!data) return false;
-    if (Array.isArray(data.resumo_2025) && data.resumo_2025.length === 12) {
-      const sum25 = data.resumo_2025.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
-      if (sum25 > 100000) data2025 = data.resumo_2025.map(Number);
+    const resultados = await Promise.all([
+      sb.from('dashboard_vendas').select('resumo_2025,resumo_2026,atualizado_em').eq('id', 'resumo').maybeSingle(),
+      sb.from('dashboard_vendas').select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id'),
+      sb.from('dashboard_vendas').select('resumo_2025,resumo_2026,produtos,atualizado_em').eq('id', 'atual').maybeSingle()
+    ]);
+    const erro = resultados.find(function(r){ return r.error; });
+    if (erro) throw erro.error;
+    const resumoSeparado = resultados[0].data;
+    const detalheSeparado = resultados[1].data || [];
+    const legado = resultados[2].data;
+
+    // Compatibilidade: se ainda não existir um dos novos registos, lê esse relatório da linha antiga.
+    const resumo = resumoSeparado || legado;
+    if (resumo) {
+      if (Array.isArray(resumo.resumo_2025) && resumo.resumo_2025.length === 12) {
+        const sum25 = resumo.resumo_2025.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
+        if (sum25 > 100000) data2025 = resumo.resumo_2025.map(Number);
+      }
+      if (Array.isArray(resumo.resumo_2026) && resumo.resumo_2026.length === 12) {
+        const sum26 = resumo.resumo_2026.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
+        if (sum26 > 100000) data2026 = resumo.resumo_2026.map(Number);
+        else console.warn('Supabase resumo_2026 ignorado (soma inválida)', sum26);
+      }
     }
-    if (Array.isArray(data.resumo_2026) && data.resumo_2026.length === 12) {
-      const sum = data.resumo_2026.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
-      // só aceitar se parecer um resumo real (YTD > 100k)
-      if (sum > 100000) data2026 = data.resumo_2026.map(Number);
-      else console.warn('Supabase resumo_2026 ignorado (soma inválida)', sum);
+
+    let produtosGuardados = [];
+    if (detalheSeparado.length) {
+      detalheSeparado.forEach(function(bloco){
+        if (Array.isArray(bloco.produtos)) produtosGuardados = produtosGuardados.concat(bloco.produtos);
+      });
+    } else if (legado && Array.isArray(legado.produtos)) {
+      produtosGuardados = legado.produtos;
     }
-    /* 2024/2025 FIXOS — não sobrescrever */
-    if (Array.isArray(data.produtos) && data.produtos.length) {
-      produtos = data.produtos;
+    if (produtosGuardados.length) {
+      produtos = produtosGuardados;
       reaplicarFamilias();
       atualizarMatriz2026DeProdutos();
     }
-    console.log('Dados carregados do Supabase', data.atualizado_em);
-    return true;
+    console.log('Dados carregados do Supabase', {
+      resumo: !!resumo,
+      blocosDetalhados: detalheSeparado.length,
+      produtos: produtosGuardados.length
+    });
+    return !!(resumo || detalheSeparado.length || legado);
   } catch (e) {
     console.warn('Supabase offline/erro', e);
     return false;
   }
 }
 
-async function gravarNoSupabase() {
+async function gravarNoSupabase(opcoes) {
+  const salvarResumo = !!(opcoes && opcoes.resumo);
+  const salvarDetalhado = !!(opcoes && opcoes.detalhado);
+  const atualizadoEm = new Date().toISOString();
   try {
-    const payload = {
-      id: 'atual',
-      resumo_2025: data2025,
-      resumo_2026: data2026,
-      produtos: produtos,
-      atualizado_em: new Date().toISOString()
-    };
-    const { error } = await sb.from('dashboard_vendas').upsert(payload);
-    if (error) {
-      console.error('Erro ao gravar:', error);
-      alert('Erro ao gravar no Supabase: ' + error.message + '\n\nConfirme que criou a tabela (SQL que enviei).');
-      return false;
+    // O resumo é um relatório independente: nunca envia nem altera a lista de produtos.
+    if (salvarResumo) {
+      const { error } = await sb.from('dashboard_vendas').upsert({
+        id: 'resumo',
+        resumo_2025: data2025,
+        resumo_2026: data2026,
+        atualizado_em: atualizadoEm
+      });
+      if (error) throw error;
     }
-    console.log('Gravado no Supabase');
+
+    // O detalhe é dividido em blocos pequenos para evitar payloads JSONB gigantes e timeouts.
+    if (salvarDetalhado) {
+      const tamanhoBloco = 200;
+      const idsNovos = [];
+      for (let inicio = 0, numeroBloco = 0; inicio < produtos.length; inicio += tamanhoBloco, numeroBloco++) {
+        const id = 'detalhado-' + String(numeroBloco).padStart(4, '0');
+        idsNovos.push(id);
+        const bloco = produtos.slice(inicio, inicio + tamanhoBloco);
+        const { error } = await sb.from('dashboard_vendas').upsert({
+          id: id,
+          produtos: bloco,
+          atualizado_em: atualizadoEm
+        });
+        if (error) throw new Error('Falha ao guardar bloco ' + (numeroBloco + 1) + ': ' + error.message);
+      }
+
+      // Remove apenas blocos antigos que deixaram de existir; mantém intacto o relatório resumo.
+      const { data: existentes, error: erroLista } = await sb.from('dashboard_vendas')
+        .select('id').like('id', 'detalhado-%');
+      if (erroLista) throw erroLista;
+      const obsoletos = (existentes || []).map(function(r){ return r.id; })
+        .filter(function(id){ return idsNovos.indexOf(id) < 0; });
+      if (obsoletos.length) {
+        const { error: erroLimpeza } = await sb.from('dashboard_vendas').delete().in('id', obsoletos);
+        if (erroLimpeza) throw erroLimpeza;
+      }
+    }
+    console.log('Relatórios gravados separadamente no Supabase', {
+      resumo: salvarResumo,
+      detalhado: salvarDetalhado,
+      produtos: salvarDetalhado ? produtos.length : 0
+    });
     return true;
   } catch (e) {
-    alert('Erro de rede ao gravar: ' + e.message);
+    console.error('Erro ao gravar no Supabase:', e);
+    alert('Erro ao gravar no Supabase: ' + (e.message || e));
     return false;
   }
 }
@@ -1608,6 +1664,8 @@ async function handleFiles(files) {
     });
 
     let lidos = 0;
+    let resumoImportado = false;
+    let detalhadoImportado = false;
     const erros = [];
 
     preparados.forEach(function(item) {
@@ -1615,6 +1673,7 @@ async function handleFiles(files) {
         if (item.tipo === 'detalhado') {
           const ok = parseVendas(item.json, item.ano);
           if (!ok) throw new Error('não foram encontradas linhas mensais válidas');
+          detalhadoImportado = true;
           const id = item.ano === 2025 ? 'chip-2025' : 'chip-2026';
           const chip = document.getElementById(id);
           if (chip) {
@@ -1624,6 +1683,7 @@ async function handleFiles(files) {
         } else if (item.tipo === 'resumo') {
           const ok = parseResumo(item.json);
           if (!ok) throw new Error('não foram encontradas linhas mensais com valores líquidos de 2025 e 2026 (ou formato antigo reconhecido)');
+          resumoImportado = true;
           const chip = document.getElementById('chip-resumo');
           if (chip) {
             chip.className = 'file-chip ok';
@@ -1645,7 +1705,10 @@ async function handleFiles(files) {
     renderComparativos();
     renderLojas();
 
-    const gravado = await gravarNoSupabase();
+    const gravado = await gravarNoSupabase({
+      resumo: resumoImportado,
+      detalhado: detalhadoImportado
+    });
     if (status) {
       status.textContent = gravado
         ? '✓ Ficheiros lidos e dados guardados no Supabase — visíveis para todos'
