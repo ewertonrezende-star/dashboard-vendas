@@ -1629,9 +1629,20 @@ function renderLojas() {
       ultimoMes = m + 1;
     }
   }
+  // Base YTD 2025 fixa (Janeiro a Novembro), validada no resumo oficial.
+  // O valor de 2025 não deve acompanhar o último mês disponível de 2026.
+  const ytd2025Fixo = {
+    'Sintra': 572493.24,
+    'Colares': 632083.45,
+    'Albarraque': 495703.94,
+    'Arneiro': 310966.82,
+    'Mem Martins': 223237.11,
+    'Sabugo': 158974.75
+  };
   const ytd=LOJAS.map(loja=>{
-    let y25=0,y26=0;
-    for(let m=0;m<ultimoMes;m++){ y25+=matriz_2025[loja][m]||0; y26+=matriz_2026[loja]?.[m]||0; }
+    const y25 = ytd2025Fixo[loja] || 0;
+    let y26=0;
+    for(let m=0;m<ultimoMes;m++){ y26+=matriz_2026[loja]?.[m]||0; }
     return {loja,y25,y26,varEur:y26-y25,varPct:y25?((y26-y25)/y25*100):0};
   });
   if(chartLojas) chartLojas.destroy();
