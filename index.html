@@ -490,6 +490,24 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
       <p id="supabaseStatus" style="margin-top:0.8rem;font-size:0.8rem;color:var(--green)">Os dados gravados ficam no Supabase e aparecem para quem abrir o link.</p>
     </div>
+    <div class="section-card" style="margin-top:1rem">
+      <div class="section-title">Histórico fixo — 2023 e 2024</div>
+      <p style="font-size:.82rem;color:var(--muted);margin:.35rem 0 1rem">Carregue cada resumo uma única vez. Estes valores ficam guardados separadamente e serão usados nos comparativos anuais. Depois de gravado, o respetivo ano fica bloqueado para evitar substituições acidentais.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem">
+        <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
+          <strong>Resumo de Vendas 2023</strong>
+          <input type="file" id="historico2023File" accept=".xlsx,.xls,.csv" style="display:block;margin:.7rem 0;width:100%">
+          <button class="btn btn-primary" id="guardarHistorico2023" type="button" onclick="guardarHistorico(2023)">Guardar 2023</button>
+          <div id="historico2023Status" style="font-size:.78rem;color:var(--muted);margin-top:.5rem">A verificar histórico guardado…</div>
+        </div>
+        <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
+          <strong>Resumo de Vendas 2024</strong>
+          <input type="file" id="historico2024File" accept=".xlsx,.xls,.csv" style="display:block;margin:.7rem 0;width:100%">
+          <button class="btn btn-primary" id="guardarHistorico2024" type="button" onclick="guardarHistorico(2024)">Guardar 2024</button>
+          <div id="historico2024Status" style="font-size:.78rem;color:var(--muted);margin-top:.5rem">A verificar histórico guardado…</div>
+        </div>
+      </div>
+    </div>
     <div class="section-card">
       <div class="section-title">Instruções</div>
       <ol style="font-size:.85rem;color:var(--muted);padding-left:1.2rem;line-height:1.7">
@@ -532,6 +550,14 @@ async function carregarDoSupabase() {
     if (erro) throw erro.error;
     const resumoSeparado = resultados[0].data;
     const manifestoDetalhe = resultados[1].data;
+    const historicos = await sb.from('dashboard_vendas')
+      .select('id,resumo_2025').in('id', ['historico-2023','historico-2024']);
+    if (historicos.error) throw historicos.error;
+    (historicos.data || []).forEach(function(h) {
+      if (!Array.isArray(h.resumo_2025) || h.resumo_2025.length !== 12) return;
+      if (h.id === 'historico-2023') data2023 = h.resumo_2025.map(Number);
+      if (h.id === 'historico-2024') data2024 = h.resumo_2025.map(Number);
+    });
     let detalheSeparado = [];
 
     if (manifestoDetalhe && Array.isArray(manifestoDetalhe.resumo_2025)) {
@@ -1016,7 +1042,8 @@ function atualizarMatriz2026DeProdutos() {
 let data2026 = [232500.37, 257247.96, 373096.63, 342544.19, 345154.6, 281880.17, 277305.5, 240554.22, 272846.75, 274049.34, 0, 0];
 let resumoComparativoImportado = false;
 let data2025 = [229184.25, 240978.37, 260704.33, 297576.15, 370225.69, 289327.14, 291348.89, 228137.83, 285606.96, 321244.18, 240515.17, 242156.92]; // inicial — atualizável pelo resumo oficial do Primavera
-const data2024 = [253727.71, 252831.51, 269032.24, 321755.64, 316221.46, 257778.8, 285967.79, 238739.07, 235488.95, 273663.28, 260646.09, 233148.81]; // FIXO — não alterar
+let data2024 = [230974.98, 231687.88, 242502.86, 293545.46, 285850.59, 237148.71, 257296.40, 213675.34, 216342.37, 242952.84, 226456.87, 214187.06];
+let data2023 = [230188.17, 246023.35, 331510.37, 294644.56, 295568.68, 239780.96, 254137.46, 227425.82, 248323.10, 237379.53, 228315.54, 213904.91];
 
 let produtos = [
   { nome:'Farinha de Milho 25kg', codigo:'10100006', familia:'01', qtd2026:1, val2026:9.9, qtd2025:0, val2025:0, mensal2026:[0,0,0,0,0,1,0,0,0,0,0,0], mensal2025:Array(12).fill(0) },
@@ -1452,10 +1479,12 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeProductModal(
 function renderComparativos() {
   if (chartComp) chartComp.destroy();
   const d24 = typeof data2024 !== 'undefined' ? data2024 : new Array(12).fill(0);
+  const d23 = typeof data2023 !== 'undefined' ? data2023 : new Array(12).fill(0);
   const mesAtual = new Date().getMonth(); // índice do mês em curso
   const grafico2026 = data2026.map(function(v, i) { return i > mesAtual ? null : v; });
   const grafico2025 = data2025.map(function(v, i) { return i >= mesAtual ? null : v; });
   const grafico2024 = d24.map(function(v, i) { return i >= mesAtual ? null : v; });
+  const grafico2023 = d23.map(function(v, i) { return i >= mesAtual ? null : v; });
   chartComp = new Chart(document.getElementById('chartComp').getContext('2d'), {
     type: 'bar',
     data: {
@@ -1463,7 +1492,8 @@ function renderComparativos() {
       datasets: [
         { label: '2026 (mês atual parcial)', data: grafico2026, backgroundColor: 'rgba(34,197,94,.85)', borderRadius: 4 },
         { label: '2025', data: grafico2025, backgroundColor: 'rgba(249,115,22,.75)', borderRadius: 4 },
-        { label: '2024', data: grafico2024, backgroundColor: 'rgba(96,165,250,.75)', borderRadius: 4 }
+        { label: '2024', data: grafico2024, backgroundColor: 'rgba(96,165,250,.75)', borderRadius: 4 },
+        { label: '2023', data: grafico2023, backgroundColor: 'rgba(168,130,220,.75)', borderRadius: 4 }
       ]
     },
     options: {
@@ -1745,6 +1775,85 @@ async function handleFiles(files) {
     alert('Não foi possível carregar os dados:\n\n' + (err.message || err));
   } finally {
     if (fileInput) fileInput.value = '';
+  }
+}
+
+function extrairResumoHistorico(rows, ano) {
+  const normalizar = function(v) {
+    return String(v == null ? '' : v).toLowerCase().normalize('NFD')
+      .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  };
+  let colunaValor = -1;
+  (rows || []).forEach(function(r) {
+    if (!r || !r.length || colunaValor >= 0) return;
+    const cab = r.map(normalizar);
+    colunaValor = cab.findIndex(function(v) {
+      return v.indexOf('liq' + ano) >= 0 && v.indexOf('acum') < 0;
+    });
+  });
+  if (colunaValor < 0) throw new Error('Não encontrei a coluna Líq. ' + ano + ' no ficheiro.');
+  const nomes = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const valores = new Array(12).fill(0);
+  let encontrados = 0;
+  (rows || []).forEach(function(r) {
+    if (!r || !r.length) return;
+    const rotulo = String(r[0] == null ? '' : r[0]).trim();
+    if (!/^\\d{1,2}[-/\\s]/.test(rotulo)) return;
+    const t = normalizar(rotulo);
+    const idx = nomes.findIndex(function(m){ return t.indexOf(m) >= 0; });
+    if (idx < 0) return;
+    valores[idx] = numeroVenda(r[colunaValor]);
+    encontrados++;
+  });
+  if (encontrados !== 12) throw new Error('O resumo de ' + ano + ' deve conter os 12 meses. Foram encontrados ' + encontrados + '.');
+  const total = valores.reduce(function(a,b){return a+b;},0);
+  if (total <= 100000) throw new Error('O total anual de ' + ano + ' parece inválido.');
+  return valores;
+}
+
+async function guardarHistorico(ano) {
+  const input = document.getElementById('historico' + ano + 'File');
+  const status = document.getElementById('historico' + ano + 'Status');
+  const botao = document.getElementById('guardarHistorico' + ano);
+  if (!input || !input.files || !input.files[0]) {
+    alert('Selecione primeiro o ficheiro do resumo de ' + ano + '.');
+    return;
+  }
+  if (botao) botao.disabled = true;
+  try {
+    const id = 'historico-' + ano;
+    const existente = await sb.from('dashboard_vendas').select('id').eq('id', id).maybeSingle();
+    if (existente.error) throw existente.error;
+    if (existente.data) {
+      if (status) status.textContent = '✓ Histórico ' + ano + ' já está guardado e protegido contra substituição.';
+      if (input) input.disabled = true;
+      return;
+    }
+    const buffer = await input.files[0].arrayBuffer();
+    const wb = XLSX.read(new Uint8Array(buffer), {type:'array'});
+    let rows = [];
+    wb.SheetNames.forEach(function(sn) {
+      rows = rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1,defval:''}));
+    });
+    const valores = extrairResumoHistorico(rows, ano);
+    const gravacao = await sb.from('dashboard_vendas').insert({
+      id:id, resumo_2025:valores, atualizado_em:new Date().toISOString()
+    });
+    if (gravacao.error) throw gravacao.error;
+    if (ano === 2023) data2023 = valores;
+    else data2024 = valores;
+    renderVisao();
+    renderComparativos();
+    if (status) status.textContent = '✓ Histórico ' + ano + ' guardado — total ' +
+      new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(valores.reduce(function(a,b){return a+b;},0));
+    input.disabled = true;
+    if (input) input.value = '';
+  } catch (e) {
+    console.error(e);
+    if (status) status.textContent = 'Erro: ' + (e.message || e);
+    alert('Não foi possível guardar o histórico ' + ano + ': ' + (e.message || e));
+  } finally {
+    if (botao && !(input && input.disabled)) botao.disabled = false;
   }
 }
 
