@@ -529,19 +529,36 @@ async function carregarDoSupabase() {
   try {
     const resultados = await Promise.all([
       sb.from('dashboard_vendas').select('resumo_2025,resumo_2026,atualizado_em').eq('id', 'resumo').maybeSingle(),
-      sb.from('dashboard_vendas').select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id')
+      sb.from('dashboard_vendas').select('resumo_2025,atualizado_em').eq('id', 'detalhado-meta').maybeSingle()
     ]);
     const erro = resultados.find(function(r){ return r.error; });
     if (erro) throw erro.error;
     const resumoSeparado = resultados[0].data;
-    const detalheSeparado = resultados[1].data || [];
+    const manifestoDetalhe = resultados[1].data;
+    let detalheSeparado = [];
+
+    if (manifestoDetalhe && Array.isArray(manifestoDetalhe.resumo_2025)) {
+      const idsAtivos = manifestoDetalhe.resumo_2025;
+      if (idsAtivos.length) {
+        const { data, error } = await sb.from('dashboard_vendas')
+          .select('id,produtos,atualizado_em').in('id', idsAtivos).order('id');
+        if (error) throw error;
+        detalheSeparado = data || [];
+      }
+    } else {
+      // Compatibilidade com blocos detalhados gravados antes da criação do manifesto.
+      const { data, error } = await sb.from('dashboard_vendas')
+        .select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id');
+      if (error) throw error;
+      detalheSeparado = data || [];
+    }
 
     // Só consulta a linha antiga quando faltar um dos relatórios separados.
     let legado = null;
-    if (!resumoSeparado || !detalheSeparado.length) {
+    if (!resumoSeparado || (!manifestoDetalhe && !detalheSeparado.length)) {
       const colunasLegado = [
         !resumoSeparado ? 'resumo_2025,resumo_2026' : null,
-        !detalheSeparado.length ? 'produtos' : null,
+        (!manifestoDetalhe && !detalheSeparado.length) ? 'produtos' : null,
         'atualizado_em'
       ].filter(Boolean).join(',');
       const { data, error } = await sb.from('dashboard_vendas')
@@ -568,7 +585,7 @@ async function carregarDoSupabase() {
       detalheSeparado.forEach(function(bloco){
         if (Array.isArray(bloco.produtos)) produtosGuardados = produtosGuardados.concat(bloco.produtos);
       });
-    } else if (legado && Array.isArray(legado.produtos)) {
+    } else if (!manifestoDetalhe && legado && Array.isArray(legado.produtos)) {
       produtosGuardados = legado.produtos;
     }
     if (produtosGuardados.length) {
@@ -581,7 +598,7 @@ async function carregarDoSupabase() {
       blocosDetalhados: detalheSeparado.length,
       produtos: produtosGuardados.length
     });
-    return !!(resumo || detalheSeparado.length || legado);
+    return !!(resumo || manifestoDetalhe || detalheSeparado.length || legado);
   } catch (e) {
     console.warn('Supabase offline/erro', e);
     return false;
@@ -619,16 +636,13 @@ async function gravarNoSupabase(opcoes) {
         if (error) throw new Error('Falha ao guardar bloco ' + (numeroBloco + 1) + ': ' + error.message);
       }
 
-      // Remove apenas blocos antigos que deixaram de existir; mantém intacto o relatório resumo.
-      const { data: existentes, error: erroLista } = await sb.from('dashboard_vendas')
-        .select('id').like('id', 'detalhado-%');
-      if (erroLista) throw erroLista;
-      const obsoletos = (existentes || []).map(function(r){ return r.id; })
-        .filter(function(id){ return idsNovos.indexOf(id) < 0; });
-      if (obsoletos.length) {
-        const { error: erroLimpeza } = await sb.from('dashboard_vendas').delete().in('id', obsoletos);
-        if (erroLimpeza) throw erroLimpeza;
-      }
+      // O manifesto identifica os blocos ativos; não exige permissões DELETE nem apaga histórico.
+      const { error: erroManifesto } = await sb.from('dashboard_vendas').upsert({
+        id: 'detalhado-meta',
+        resumo_2025: idsNovos,
+        atualizado_em: atualizadoEm
+      });
+      if (erroManifesto) throw erroManifesto;
     }
     console.log('Relatórios gravados separadamente no Supabase', {
       resumo: salvarResumo,
