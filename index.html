@@ -486,19 +486,19 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="upload-zone" id="dropZone">
       <svg width="40" height="40" fill="none" stroke="var(--muted)" stroke-width="1.5" viewBox="0 0 24 24" style="margin:0 auto .5rem"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
       <p><strong>Arraste ficheiros aqui</strong> ou clique para selecionar</p>
-      <p style="font-size:.75rem">Aceita: .xlsx, .xls, .csv · Resumo + Vendas 2026 (opcional: Vendas 2025)</p>
+      <p style="font-size:.75rem">Aceita: .xlsx, .xls, .csv · Resumo atualizado + Vendas 2026</p>
       <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple>
       <button class="btn btn-primary" style="margin-top:.8rem" onclick="document.getElementById('fileInput').click()">Selecionar ficheiros</button>
       <div class="file-status">
         <span class="file-chip pending" id="chip-resumo">Resumo: pendente</span>
         <span class="file-chip pending" id="chip-2026">Vendas 2026: pendente</span>
-        <span class="file-chip pending" id="chip-2025">Vendas 2025: opcional</span>
+        <span class="file-chip ok" id="chip-2025">2025: histórico fixo</span>
       </div>
       <p id="supabaseStatus" style="margin-top:0.8rem;font-size:0.8rem;color:var(--green)">Os dados gravados ficam no Supabase e aparecem para quem abrir o link.</p>
     </div>
     <div class="section-card" style="margin-top:1rem">
-      <div class="section-title">Histórico fixo — 2023 e 2024</div>
-      <p style="font-size:.82rem;color:var(--muted);margin:.35rem 0 1rem">Carregue cada resumo uma única vez. Estes valores ficam guardados separadamente e serão usados nos comparativos anuais. Depois de gravado, o respetivo ano fica bloqueado para evitar substituições acidentais.</p>
+      <div class="section-title">Histórico fixo — 2023, 2024 e 2025</div>
+      <p style="font-size:.82rem;color:var(--muted);margin:.35rem 0 1rem">2023 e 2024 são carregados uma única vez. O resumo de 2025 já existente foi congelado automaticamente no Supabase. Os três anos ficam protegidos contra substituições; apenas 2026 continua a ser atualizado.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem">
         <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
           <strong>Resumo de Vendas 2023</strong>
@@ -512,6 +512,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
           <button class="btn btn-primary" id="guardarHistorico2024" type="button" onclick="guardarHistorico(2024)">Guardar 2024</button>
           <div id="historico2024Status" style="font-size:.78rem;color:var(--muted);margin-top:.5rem">A verificar histórico guardado…</div>
         </div>
+        <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
+          <strong>Resumo de Vendas 2025</strong>
+          <div id="historico2025Status" style="font-size:.82rem;color:var(--green);margin-top:.7rem">✓ Histórico fixo — será preservado automaticamente.</div>
+        </div>
       </div>
     </div>
     <div class="section-card">
@@ -519,7 +523,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <ol style="font-size:.85rem;color:var(--muted);padding-left:1.2rem;line-height:1.7">
         <li><strong>Resumo</strong> — atualiza a Visão Geral (acumulado e líquido).</li>
         <li><strong>Vendas 2026</strong> — atualiza Topsellers e famílias.</li>
-        <li><strong>Vendas 2025</strong> — opcional (já existe base; use só se quiser atualizar).</li>
+        <li><strong>2023, 2024 e 2025</strong> — históricos fixos, guardados separadamente. Só 2026 é atualizado regularmente.</li>
         <li>Famílias FIXAS conforme auditoria Coopsintra (código → família 01–09, com exceções da base de artigos). Não precisa de upload de artigos.</li>
         <li>Nomes limpos: remove texto entre parênteses (ex.: fornecedor).</li>
       </ol>
@@ -557,12 +561,13 @@ async function carregarDoSupabase() {
     const resumoSeparado = resultados[0].data;
     const manifestoDetalhe = resultados[1].data;
     const historicos = await sb.from('dashboard_vendas')
-      .select('id,resumo_2025').in('id', ['historico-2023','historico-2024']);
+      .select('id,resumo_2025').in('id', ['historico-2023','historico-2024','historico-2025']);
     if (historicos.error) throw historicos.error;
     (historicos.data || []).forEach(function(h) {
       if (!Array.isArray(h.resumo_2025) || h.resumo_2025.length !== 12) return;
       if (h.id === 'historico-2023') data2023 = h.resumo_2025.map(Number);
       if (h.id === 'historico-2024') data2024 = h.resumo_2025.map(Number);
+      if (h.id === 'historico-2025') data2025 = h.resumo_2025.map(Number);
     });
     [2023,2024].forEach(function(ano) {
       const guardado = (historicos.data || []).some(function(h){return h.id === 'historico-' + ano;});
@@ -611,13 +616,30 @@ async function carregarDoSupabase() {
     if (resumo) {
       if (Array.isArray(resumo.resumo_2025) && resumo.resumo_2025.length === 12) {
         const sum25 = resumo.resumo_2025.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
-        if (sum25 > 100000) data2025 = resumo.resumo_2025.map(Number);
+        if (sum25 > 100000 && !(historicos.data || []).some(function(h){return h.id === 'historico-2025';})) {
+          data2025 = resumo.resumo_2025.map(Number);
+        }
       }
       if (Array.isArray(resumo.resumo_2026) && resumo.resumo_2026.length === 12) {
         const sum26 = resumo.resumo_2026.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
         if (sum26 > 100000) data2026 = resumo.resumo_2026.map(Number);
         else console.warn('Supabase resumo_2026 ignorado (soma inválida)', sum26);
       }
+    }
+
+    // Congela o resumo de 2025 na primeira inicialização, usando os valores já guardados.
+    if (!(historicos.data || []).some(function(h){return h.id === 'historico-2025';})) {
+      const total25Inicial = data2025.reduce(function(a,b){return a+(Number(b)||0);},0);
+      if (data2025.length === 12 && total25Inicial > 100000) {
+        const seed25 = await sb.from('dashboard_vendas').insert({
+          id:'historico-2025', resumo_2025:data2025, atualizado_em:new Date().toISOString()
+        });
+        if (seed25.error && seed25.error.code !== '23505') throw seed25.error;
+      }
+    }
+    const historico25 = (historicos.data || []).find(function(h){return h.id === 'historico-2025';});
+    if (historico25 && Array.isArray(historico25.resumo_2025) && historico25.resumo_2025.length === 12) {
+      data2025 = historico25.resumo_2025.map(Number);
     }
 
     let produtosGuardados = [];
@@ -1757,7 +1779,7 @@ async function handleFiles(files) {
           }
         } else if (item.tipo === 'resumo') {
           const ok = parseResumo(item.json);
-          if (!ok) throw new Error('não foram encontradas linhas mensais com valores líquidos de 2025 e 2026 (ou formato antigo reconhecido)');
+          if (!ok) throw new Error('não foram encontradas linhas mensais com valores líquidos de 2026 (ou formato antigo reconhecido)');
           resumoImportado = true;
           const chip = document.getElementById('chip-resumo');
           if (chip) {
@@ -1973,7 +1995,7 @@ function parseResumo(rows) {
       found++;
     });
     if (found >= 1) {
-      data2025 = new25;
+      // 2025 é histórico fixo; o resumo corrente só atualiza 2026.
       data2026 = new26;
       resumoComparativoImportado = true;
       console.log('parseResumo comparativo: ' + found + ' meses · 2025 ' +
