@@ -255,9 +255,16 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
     </div>
     <div class="section-card">
-      <div class="section-title">Evolução do Acumulado · 2024 vs 2025 vs 2026</div>
+      <div class="section-title">Evolução do Acumulado · Comparação entre Anos</div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin:-.25rem 0 1rem">
+        <span style="font-size:.78rem;color:var(--muted);font-weight:600">Comparar anos:</span>
+        <label style="font-size:.8rem;display:flex;align-items:center;gap:.3rem"><input type="checkbox" class="ano-grafico-visao" value="2023" checked onchange="atualizarGraficoVisao()"> 2023</label>
+        <label style="font-size:.8rem;display:flex;align-items:center;gap:.3rem"><input type="checkbox" class="ano-grafico-visao" value="2024" checked onchange="atualizarGraficoVisao()"> 2024</label>
+        <label style="font-size:.8rem;display:flex;align-items:center;gap:.3rem"><input type="checkbox" class="ano-grafico-visao" value="2025" checked onchange="atualizarGraficoVisao()"> 2025</label>
+        <label style="font-size:.8rem;display:flex;align-items:center;gap:.3rem"><input type="checkbox" class="ano-grafico-visao" value="2026" checked onchange="atualizarGraficoVisao()"> 2026</label>
+      </div>
       <div class="chart-wrap"><canvas id="chartMensal"></canvas></div>
-      <p style="font-size:.72rem;color:var(--muted);margin-top:.6rem">Valor acumulado até cada mês (mesmo período nos 3 anos).</p>
+      <p style="font-size:.72rem;color:var(--muted);margin-top:.6rem">Valor acumulado até cada mês, permitindo selecionar os anos a comparar.</p>
     </div>
     <div class="section-card">
       <div class="section-title">Evolução Anual (Total do Ano)</div>
@@ -1122,6 +1129,50 @@ function showView(name) {
   if(name==='lojas') renderLojas();
 }
 
+function atualizarGraficoVisao(lastIdx) {
+  const selecionados = Array.from(document.querySelectorAll('.ano-grafico-visao:checked'))
+    .map(function(input) { return Number(input.value); });
+  if (chartMensal) chartMensal.destroy();
+  const ctxM = document.getElementById('chartMensal');
+  if (!ctxM) return;
+  const anos = [
+    { ano:2023, valores:data2023, cor:'#a78bfa', dash:[5,4] },
+    { ano:2024, valores:data2024, cor:'#60a5fa', dash:[2,4] },
+    { ano:2025, valores:data2025, cor:'#f97316', dash:[6,4] },
+    { ano:2026, valores:data2026, cor:'#22c55e', dash:[] }
+  ];
+  const datasets = anos.filter(function(item) { return selecionados.indexOf(item.ano) >= 0; })
+    .map(function(item) {
+      const acumulado = calcAcum(item.valores);
+      return {
+        label:'Acumulado ' + item.ano + (item.ano === 2026 ? ' (até último mês disponível)' : ''),
+        data:acumulado.map(function(v,i) { return i <= lastIdx ? v : null; }),
+        borderColor:item.cor,
+        backgroundColor:item.ano === 2026 ? 'rgba(34,197,94,.12)' : 'transparent',
+        fill:item.ano === 2026,
+        borderDash:item.dash,
+        tension:.3,
+        pointRadius:item.ano === 2026 ? 4 : 3,
+        borderWidth:item.ano === 2026 ? 3 : 2
+      };
+    });
+  chartMensal = new Chart(ctxM.getContext('2d'), {
+    type:'line',
+    data:{labels:MESES_ABREV,datasets:datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:'#8ba894'}},
+        tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+fmtEur(c.raw);}}}
+      },
+      scales:{
+        x:{ticks:{color:'#8ba894'},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#8ba894',callback:function(v){return (v/1000)+'k';}},grid:{color:'rgba(255,255,255,.04)'}}
+      }
+    }
+  });
+}
+
 function renderVisao() {
   const acum2026 = calcAcum(data2026);
   const acum2025 = calcAcum(data2025);
@@ -1163,36 +1214,11 @@ function renderVisao() {
   if (el('kpi-melhor')) el('kpi-melhor').textContent = MESES[maxMes];
   if (el('kpi-melhor-val')) el('kpi-melhor-val').textContent = fmtEur(maxVal);
 
-  // Gráfico acumulado 3 anos
-  if (chartMensal) chartMensal.destroy();
-  const ctxM = document.getElementById('chartMensal');
-  if (ctxM) {
-    chartMensal = new Chart(ctxM.getContext('2d'), {
-      type: 'line',
-      data: {
-        labels: MESES_ABREV,
-        datasets: [
-          { label: 'Acumulado 2026 (até último mês fechado)', data: acum2026.map(function(v, i) { return i <= lastIdx ? v : null; }), borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,.12)', fill: true, tension: .3, pointRadius: 4, borderWidth: 3 },
-          { label: 'Acumulado 2025', data: acum2025.map(function(v, i) { return i <= lastIdx ? v : null; }), borderColor: '#f97316', backgroundColor: 'transparent', borderDash: [6, 4], tension: .3, pointRadius: 3, borderWidth: 2 },
-          { label: 'Acumulado 2024', data: acum2024.map(function(v, i) { return i <= lastIdx ? v : null; }), borderColor: '#60a5fa', backgroundColor: 'transparent', borderDash: [2, 4], tension: .3, pointRadius: 3, borderWidth: 2 }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: {
-          legend: { labels: { color: '#8ba894' } },
-          tooltip: { callbacks: { label: function(c) { return c.dataset.label + ': ' + fmtEur(c.raw); } } }
-        },
-        scales: {
-          x: { ticks: { color: '#8ba894' }, grid: { color: 'rgba(255,255,255,.04)' } },
-          y: { ticks: { color: '#8ba894', callback: function(v) { return (v / 1000) + 'k'; } }, grid: { color: 'rgba(255,255,255,.04)' } }
-        }
-      }
-    });
-  }
+  // Gráfico acumulado: os anos são selecionáveis apenas na Visão Geral.
+  atualizarGraficoVisao(lastIdx);
 
   // Evolução anual (totais do ano completo)
-  const tot24 = (typeof data2024 !== 'undefined' ? data2024 : []).reduce(function(a, b) { return a + (b || 0); }, 0);
+  const tot23 = (typeof data2023 !== 'undefined' ? data2023 : []).reduce(function(a, b) { return a + (b || 0); }, 0);\n  const tot24 = (typeof data2024 !== 'undefined' ? data2024 : []).reduce(function(a, b) { return a + (b || 0); }, 0);
   const tot25 = data2025.reduce(function(a, b) { return a + (b || 0); }, 0);
   // 2026: só meses com dados para "parcial", mas no gráfico anual usamos soma dos meses disponíveis
   const tot26 = data2026.reduce(function(a, b) { return a + (b || 0); }, 0);
@@ -1204,7 +1230,7 @@ function renderVisao() {
     chartAnual = new Chart(ctxA.getContext('2d'), {
       type: 'bar',
       data: {
-        labels: ['2024', '2025', '2026' + (meses26 < 12 ? ' (YTD ' + meses26 + 'm)' : '')],
+        labels: ['2023', '2024', '2025', '2026' + (meses26 < 12 ? ' (YTD ' + meses26 + 'm)' : '')],
         datasets: [{
           label: 'Total líquido (€)',
           data: [tot24, tot25, tot26],
