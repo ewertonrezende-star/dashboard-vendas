@@ -1632,12 +1632,12 @@ function renderLojas() {
   // Base YTD 2025 fixa (Janeiro a Novembro), validada no resumo oficial.
   // O valor de 2025 não deve acompanhar o último mês disponível de 2026.
   const ytd2025Fixo = {
-    'Sintra': 572493.24,
-    'Colares': 632083.45,
-    'Albarraque': 495703.94,
-    'Arneiro': 310966.82,
-    'Mem Martins': 223237.11,
-    'Sabugo': 158974.75
+    'Sintra': 928085,
+    'Colares': 714498,
+    'Albarraque': 538821,
+    'Arneiro': 343678,
+    'Mem Martins': 242323,
+    'Sabugo': 172143
   };
   const ytd=LOJAS.map(loja=>{
     const y25 = ytd2025Fixo[loja] || 0;
