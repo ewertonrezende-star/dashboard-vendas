@@ -502,15 +502,11 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem">
         <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
           <strong>Resumo de Vendas 2023</strong>
-          <input type="file" id="historico2023File" accept=".xlsx,.xls,.csv" style="display:block;margin:.7rem 0;width:100%">
-          <button class="btn btn-primary" id="guardarHistorico2023" type="button" onclick="guardarHistorico(2023)">Guardar 2023</button>
-          <div id="historico2023Status" style="font-size:.78rem;color:var(--muted);margin-top:.5rem">A verificar histórico guardado…</div>
+          <div id="historico2023Status" style="font-size:.82rem;color:var(--green);margin-top:.7rem">✓ Valores históricos fixos.</div>
         </div>
         <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
           <strong>Resumo de Vendas 2024</strong>
-          <input type="file" id="historico2024File" accept=".xlsx,.xls,.csv" style="display:block;margin:.7rem 0;width:100%">
-          <button class="btn btn-primary" id="guardarHistorico2024" type="button" onclick="guardarHistorico(2024)">Guardar 2024</button>
-          <div id="historico2024Status" style="font-size:.78rem;color:var(--muted);margin-top:.5rem">A verificar histórico guardado…</div>
+          <div id="historico2024Status" style="font-size:.82rem;color:var(--green);margin-top:.7rem">✓ Valores históricos fixos.</div>
         </div>
         <div style="padding:.8rem;border:1px solid var(--border);border-radius:10px">
           <strong>Resumo de Vendas 2025</strong>
@@ -570,15 +566,8 @@ async function carregarDoSupabase() {
       if (h.id === 'historico-2025') data2025 = h.resumo_2025.map(Number);
     });
     [2023,2024].forEach(function(ano) {
-      const guardado = (historicos.data || []).some(function(h){return h.id === 'historico-' + ano;});
-      const input = document.getElementById('historico' + ano + 'File');
-      const botao = document.getElementById('guardarHistorico' + ano);
       const status = document.getElementById('historico' + ano + 'Status');
-      if (guardado) {
-        if (input) input.disabled = true;
-        if (botao) botao.disabled = true;
-        if (status) status.textContent = '✓ Histórico ' + ano + ' já guardado e bloqueado.';
-      } else if (status) status.textContent = 'Ainda não carregado — pode guardar uma única vez.';
+      if (status) status.textContent = '✓ Histórico ' + ano + ' fixo no Supabase — não será alterado pelos uploads de 2026.';
     });
     let detalheSeparado = [];
 
@@ -624,6 +613,18 @@ async function carregarDoSupabase() {
         const sum26 = resumo.resumo_2026.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
         if (sum26 > 100000) data2026 = resumo.resumo_2026.map(Number);
         else console.warn('Supabase resumo_2026 ignorado (soma inválida)', sum26);
+      }
+    }
+
+    // Grava automaticamente os valores históricos fornecidos para 2023 e 2024.
+    for (const ano of [2023,2024]) {
+      const existe = (historicos.data || []).some(function(h){return h.id === 'historico-' + ano;});
+      const valores = ano === 2023 ? data2023 : data2024;
+      if (!existe && valores.length === 12) {
+        const gravado = await sb.from('dashboard_vendas').insert({
+          id:'historico-' + ano, resumo_2025:valores, atualizado_em:new Date().toISOString()
+        });
+        if (gravado.error && gravado.error.code !== '23505') throw gravado.error;
       }
     }
 
