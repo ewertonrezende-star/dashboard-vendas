@@ -967,20 +967,10 @@ function renderVisao() {
   const acum2024 = calcAcum(typeof data2024 !== 'undefined' ? data2024 : new Array(12).fill(0));
 
   let lastIdx = -1;
-  const mesAtual = new Date().getMonth();
-  if (resumoComparativoImportado) {
-    for (let i = 11; i >= 0; i--) {
-      if ((data2026[i] || 0) > 0 || (data2025[i] || 0) > 0) { lastIdx = i; break; }
-    }
-  }
-  for (let i = resumoComparativoImportado ? -1 : Math.min(11, mesAtual - 1); i >= 0; i--) {
-    if ((data2026[i] || 0) > 0) { lastIdx = i; break; }
-  }
-  // Em janeiro ou sem meses fechados com dados, usar o último mês disponível.
-  if (lastIdx < 0) {
-    for (let i = 11; i >= 0; i--) {
-      if ((data2026[i] || 0) > 0) { lastIdx = i; break; }
-    }
+  // Usa o último mês efetivamente preenchido no ficheiro, mesmo após recarregar
+  // a página: não depende do mês atual do computador.
+  for (let i = 11; i >= 0; i--) {
+    if ((data2026[i] || 0) > 0 || (data2025[i] || 0) > 0) { lastIdx = i; break; }
   }
   if (lastIdx < 0) lastIdx = 0;
 
@@ -1103,10 +1093,11 @@ function renderVisao() {
       }
       const vp = s25 ? ((s26 - s25) / s25 * 100) : 0;
       const mesAtualQ = new Date().getMonth();
-      const estadoTrimestre = resumoComparativoImportado
+      const trimestreCompleto = (data2026[qi.i1] || 0) > 0;
+      const estadoTrimestre = trimestreCompleto
         ? fmtPct(vp) + ' vs 2025'
-        : (qi.i0 > mesAtualQ ? 'Ainda não iniciado' : (qi.i1 >= mesAtualQ ? 'Trimestre em curso · sem comparação' : fmtPct(vp) + ' vs 2025'));
-      const classeTrimestre = (resumoComparativoImportado || qi.i1 < mesAtualQ) ? (vp >= 0 ? 'pos' : 'neg') : '';
+        : (qi.i0 > mesAtualQ ? 'Ainda não iniciado' : 'Trimestre em curso · sem comparação');
+      const classeTrimestre = trimestreCompleto ? (vp >= 0 ? 'pos' : 'neg') : '';
       return '<div class="quarter-card">' +
         '<div class="q-label">' + qi.label + '</div>' +
         '<div class="q-val">' + fmtEur(s26) + '</div>' +
@@ -1517,7 +1508,7 @@ async function handleFiles(files) {
       const temArtigo = json.some(function(r) {
         return r && String(r[0] || '').trim().toLowerCase().indexOf('artigo') === 0;
       });
-      const normalizarCabecalho = function(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, ''); };
+      const normalizarCabecalho = function(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); };
       const temResumoComparativo = json.some(function(r) {
         if (!r) return false;
         const cab = r.map(normalizarCabecalho);
@@ -1665,7 +1656,7 @@ function parseResumo(rows) {
      e mantém compatibilidade com o resumo antigo Total | Mês | Total Líquido. */
   const normalizar = function(v) {
     return String(v == null ? '' : v).toLowerCase().normalize('NFD')
-      .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
   };
   const mesIndex = function(txt) {
     const t = normalizar(txt);
@@ -1695,7 +1686,7 @@ function parseResumo(rows) {
     (rows || []).forEach(function(r) {
       if (!r || !r.length) return;
       const rotulo = String(r[0] == null ? '' : r[0]).trim();
-      if (!/^\\d{1,2}[-/\\s]/.test(rotulo)) return; // ignora cabeçalhos de trimestre e totais
+      if (!/^\d{1,2}[-/\s]/.test(rotulo)) return; // ignora cabeçalhos de trimestre e totais
       const idx = mesIndex(rotulo);
       if (idx < 0) return;
       const v25 = numeroVenda(r[idx25]);
