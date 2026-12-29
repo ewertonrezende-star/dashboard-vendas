@@ -529,16 +529,27 @@ async function carregarDoSupabase() {
   try {
     const resultados = await Promise.all([
       sb.from('dashboard_vendas').select('resumo_2025,resumo_2026,atualizado_em').eq('id', 'resumo').maybeSingle(),
-      sb.from('dashboard_vendas').select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id'),
-      sb.from('dashboard_vendas').select('resumo_2025,resumo_2026,produtos,atualizado_em').eq('id', 'atual').maybeSingle()
+      sb.from('dashboard_vendas').select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id')
     ]);
     const erro = resultados.find(function(r){ return r.error; });
     if (erro) throw erro.error;
     const resumoSeparado = resultados[0].data;
     const detalheSeparado = resultados[1].data || [];
-    const legado = resultados[2].data;
 
-    // Compatibilidade: se ainda não existir um dos novos registos, lê esse relatório da linha antiga.
+    // Só consulta a linha antiga quando faltar um dos relatórios separados.
+    let legado = null;
+    if (!resumoSeparado || !detalheSeparado.length) {
+      const colunasLegado = [
+        !resumoSeparado ? 'resumo_2025,resumo_2026' : null,
+        !detalheSeparado.length ? 'produtos' : null,
+        'atualizado_em'
+      ].filter(Boolean).join(',');
+      const { data, error } = await sb.from('dashboard_vendas')
+        .select(colunasLegado).eq('id', 'atual').maybeSingle();
+      if (error) throw error;
+      legado = data;
+    }
+
     const resumo = resumoSeparado || legado;
     if (resumo) {
       if (Array.isArray(resumo.resumo_2025) && resumo.resumo_2025.length === 12) {
@@ -576,7 +587,6 @@ async function carregarDoSupabase() {
     return false;
   }
 }
-
 async function gravarNoSupabase(opcoes) {
   const salvarResumo = !!(opcoes && opcoes.resumo);
   const salvarDetalhado = !!(opcoes && opcoes.detalhado);
