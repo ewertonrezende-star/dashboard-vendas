@@ -273,9 +273,14 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div style="overflow-x:auto">
         <table id="tabelaResumoPrimavera" class="resumo-primavera">
           <thead><tr>
-            <th>Mês</th><th>Líq. 2025</th><th>Acum. Líq. 2025</th>
-            <th>Líq. 2026</th><th>Acum. Líq. 2026</th><th>Var. Líq.</th>
-            <th>Var. Líq. [%]</th><th>Var. Acum. Líq.</th><th>Var. Acum. Líq. [%]</th>
+            <th>Mês</th>
+            <th>Líq. 2023</th><th>Acum. 2023</th>
+            <th>Líq. 2024</th><th>Acum. 2024</th>
+            <th>Líq. 2025</th><th>Acum. 2025</th>
+            <th>Líq. 2026</th><th>Acum. 2026</th>
+            <th>Var. 26/23 €</th><th>Var. 26/23 %</th>
+            <th>Var. 26/24 €</th><th>Var. 26/24 %</th>
+            <th>Var. 26/25 €</th><th>Var. 26/25 %</th>
           </tr></thead><tbody></tbody>
         </table>
       </div>
@@ -557,6 +562,17 @@ async function carregarDoSupabase() {
       if (!Array.isArray(h.resumo_2025) || h.resumo_2025.length !== 12) return;
       if (h.id === 'historico-2023') data2023 = h.resumo_2025.map(Number);
       if (h.id === 'historico-2024') data2024 = h.resumo_2025.map(Number);
+    });
+    [2023,2024].forEach(function(ano) {
+      const guardado = (historicos.data || []).some(function(h){return h.id === 'historico-' + ano;});
+      const input = document.getElementById('historico' + ano + 'File');
+      const botao = document.getElementById('guardarHistorico' + ano);
+      const status = document.getElementById('historico' + ano + 'Status');
+      if (guardado) {
+        if (input) input.disabled = true;
+        if (botao) botao.disabled = true;
+        if (status) status.textContent = '✓ Histórico ' + ano + ' já guardado e bloqueado.';
+      } else if (status) status.textContent = 'Ainda não carregado — pode guardar uma única vez.';
     });
     let detalheSeparado = [];
 
@@ -1231,43 +1247,43 @@ function renderVisao() {
   // Tabela mensal no mesmo formato do resumo comparativo exportado pelo Primavera.
   const tabelaResumo = el('tabelaResumoPrimavera');
   if (tabelaResumo) {
+    const acum23Tabela = calcAcum(data2023);
+    const acum24Tabela = calcAcum(data2024);
     const acum25Tabela = calcAcum(data2025);
     const acum26Tabela = calcAcum(data2026);
     const fmt2 = function(v) { return new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)||0); };
-    const fmtVariacao = function(v) { return (v > 0 ? '+' : '') + fmt2(v); };
-    const fmtPercentagem = function(v, base) { return base ? ((v / base) * 100).toFixed(2).replace('.', ',') : '—'; };
+    const fmtDif = function(v) { return (v > 0 ? '+' : '') + fmt2(v); };
+    const fmtPctHist = function(v, base) { return base ? ((v / base) * 100).toFixed(2).replace('.', ',') : '—'; };
     let htmlResumo = '';
     quarters.forEach(function(qi) {
-      htmlResumo += '<tr class="grupo-trimestre"><td colspan="9">Trimestre: ' +
+      htmlResumo += '<tr class="grupo-trimestre"><td colspan="15">Trimestre: ' +
         ({Q1:'1º Trimestre',Q2:'2º Trimestre',Q3:'3º Trimestre',Q4:'4º Trimestre'}[qi.label]) + '</td></tr>';
-      let soma25 = 0, soma26 = 0;
+      const somas = [0,0,0,0];
       for (let i = qi.i0; i <= qi.i1; i++) {
-        const v25 = Number(data2025[i]) || 0;
-        const v26 = Number(data2026[i]) || 0;
-        const dif = v26 - v25;
-        const difAcum = (acum26Tabela[i] || 0) - (acum25Tabela[i] || 0);
-        soma25 += v25;
-        soma26 += v26;
+        const vals = [data2023[i],data2024[i],data2025[i],data2026[i]].map(function(v){return Number(v)||0;});
+        vals.forEach(function(v,j){somas[j]+=v;});
+        const d23=vals[3]-vals[0], d24=vals[3]-vals[1], d25=vals[3]-vals[2];
         htmlResumo += '<tr><td>' + String(i+1).padStart(2,'0') + '-' + MESES[i] +
-          '</td><td>' + fmt2(v25) + '</td><td>' + fmt2(acum25Tabela[i]) +
-          '</td><td>' + fmt2(v26) + '</td><td>' + fmt2(acum26Tabela[i]) +
-          '</td><td class="' + (dif >= 0 ? 'pos' : 'neg') + '">' + fmtVariacao(dif) +
-          '</td><td class="' + (dif >= 0 ? 'pos' : 'neg') + '">' + fmtPercentagem(dif,v25) +
-          '</td><td class="' + (difAcum >= 0 ? 'pos' : 'neg') + '">' + fmtVariacao(difAcum) +
-          '</td><td class="' + (difAcum >= 0 ? 'pos' : 'neg') + '">' + fmtPercentagem(difAcum,acum25Tabela[i]) +
-          '</td></tr>';
+          '</td><td>' + fmt2(vals[0]) + '</td><td>' + fmt2(acum23Tabela[i]) +
+          '</td><td>' + fmt2(vals[1]) + '</td><td>' + fmt2(acum24Tabela[i]) +
+          '</td><td>' + fmt2(vals[2]) + '</td><td>' + fmt2(acum25Tabela[i]) +
+          '</td><td>' + fmt2(vals[3]) + '</td><td>' + fmt2(acum26Tabela[i]) +
+          '</td><td>' + fmtDif(d23) + '</td><td>' + fmtPctHist(d23,vals[0]) +
+          '</td><td>' + fmtDif(d24) + '</td><td>' + fmtPctHist(d24,vals[1]) +
+          '</td><td>' + fmtDif(d25) + '</td><td>' + fmtPctHist(d25,vals[2]) + '</td></tr>';
       }
-      const difQ = soma26 - soma25;
-      htmlResumo += '<tr class="subtotal-trimestre"><td>Total do trimestre</td><td>' + fmt2(soma25) +
-        '</td><td>—</td><td>' + fmt2(soma26) + '</td><td>—</td><td>' + fmtVariacao(difQ) +
-        '</td><td>' + fmtPercentagem(difQ,soma25) + '</td><td>—</td><td>—</td></tr>';
+      htmlResumo += '<tr class="subtotal-trimestre"><td>Total do trimestre</td>' +
+        somas.map(fmt2).map(function(v){return '<td>'+v+'</td><td>—</td>';}).join('') +
+        '<td>' + fmtDif(somas[3]-somas[0]) + '</td><td>' + fmtPctHist(somas[3]-somas[0],somas[0]) +
+        '</td><td>' + fmtDif(somas[3]-somas[1]) + '</td><td>' + fmtPctHist(somas[3]-somas[1],somas[1]) +
+        '</td><td>' + fmtDif(somas[3]-somas[2]) + '</td><td>' + fmtPctHist(somas[3]-somas[2],somas[2]) + '</td></tr>';
     });
-    const total25Tabela = data2025.reduce(function(a,b){return a+(Number(b)||0);},0);
-    const total26Tabela = data2026.reduce(function(a,b){return a+(Number(b)||0);},0);
-    const difAnual = total26Tabela - total25Tabela;
-    htmlResumo += '<tr class="total-anual"><td>Total anual</td><td>' + fmt2(total25Tabela) +
-      '</td><td>—</td><td>' + fmt2(total26Tabela) + '</td><td>—</td><td>' + fmtVariacao(difAnual) +
-      '</td><td>' + fmtPercentagem(difAnual,total25Tabela) + '</td><td>—</td><td>—</td></tr>';
+    const totais = [data2023,data2024,data2025,data2026].map(function(a){return a.reduce(function(x,y){return x+(Number(y)||0);},0);});
+    htmlResumo += '<tr class="total-anual"><td>Total anual</td>' +
+      totais.map(fmt2).map(function(v){return '<td>'+v+'</td><td>—</td>';}).join('') +
+      '<td>' + fmtDif(totais[3]-totais[0]) + '</td><td>' + fmtPctHist(totais[3]-totais[0],totais[0]) +
+      '</td><td>' + fmtDif(totais[3]-totais[1]) + '</td><td>' + fmtPctHist(totais[3]-totais[1],totais[1]) +
+      '</td><td>' + fmtDif(totais[3]-totais[2]) + '</td><td>' + fmtPctHist(totais[3]-totais[2],totais[2]) + '</td></tr>';
     tabelaResumo.querySelector('tbody').innerHTML = htmlResumo;
   }
 }
