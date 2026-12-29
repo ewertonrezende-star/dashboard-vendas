@@ -513,6 +513,10 @@ async function carregarDoSupabase() {
     const { data, error } = await sb.from('dashboard_vendas').select('*').eq('id', 'atual').maybeSingle();
     if (error) { console.warn('Supabase load:', error.message); return false; }
     if (!data) return false;
+    if (Array.isArray(data.resumo_2025) && data.resumo_2025.length === 12) {
+      const sum25 = data.resumo_2025.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
+      if (sum25 > 100000) data2025 = data.resumo_2025.map(Number);
+    }
     if (Array.isArray(data.resumo_2026) && data.resumo_2026.length === 12) {
       const sum = data.resumo_2026.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
       // só aceitar se parecer um resumo real (YTD > 100k)
@@ -916,7 +920,8 @@ function atualizarMatriz2026DeProdutos() {
 }
 
 let data2026 = [232500.37, 257247.96, 373096.63, 342544.19, 345154.6, 281880.17, 277305.5, 240554.22, 272846.75, 274049.34, 0, 0];
-const data2025 = [229184.25, 240978.37, 260704.33, 297576.15, 370225.69, 289327.14, 291348.89, 228137.83, 285606.96, 321244.18, 240515.17, 242156.92]; // FIXO — não alterar
+let resumoComparativoImportado = false;
+let data2025 = [229184.25, 240978.37, 260704.33, 297576.15, 370225.69, 289327.14, 291348.89, 228137.83, 285606.96, 321244.18, 240515.17, 242156.92]; // inicial — atualizável pelo resumo oficial do Primavera
 const data2024 = [253727.71, 252831.51, 269032.24, 321755.64, 316221.46, 257778.8, 285967.79, 238739.07, 235488.95, 273663.28, 260646.09, 233148.81]; // FIXO — não alterar
 
 let produtos = [
@@ -963,7 +968,12 @@ function renderVisao() {
 
   let lastIdx = -1;
   const mesAtual = new Date().getMonth();
-  for (let i = Math.min(11, mesAtual - 1); i >= 0; i--) {
+  if (resumoComparativoImportado) {
+    for (let i = 11; i >= 0; i--) {
+      if ((data2026[i] || 0) > 0 || (data2025[i] || 0) > 0) { lastIdx = i; break; }
+    }
+  }
+  for (let i = resumoComparativoImportado ? -1 : Math.min(11, mesAtual - 1); i >= 0; i--) {
     if ((data2026[i] || 0) > 0) { lastIdx = i; break; }
   }
   // Em janeiro ou sem meses fechados com dados, usar o último mês disponível.
@@ -1093,10 +1103,10 @@ function renderVisao() {
       }
       const vp = s25 ? ((s26 - s25) / s25 * 100) : 0;
       const mesAtualQ = new Date().getMonth();
-      const estadoTrimestre = qi.i0 > mesAtualQ
-        ? 'Ainda não iniciado'
-        : (qi.i1 >= mesAtualQ ? 'Trimestre em curso · sem comparação' : fmtPct(vp) + ' vs 2025');
-      const classeTrimestre = qi.i1 < mesAtualQ ? (vp >= 0 ? 'pos' : 'neg') : '';
+      const estadoTrimestre = resumoComparativoImportado
+        ? fmtPct(vp) + ' vs 2025'
+        : (qi.i0 > mesAtualQ ? 'Ainda não iniciado' : (qi.i1 >= mesAtualQ ? 'Trimestre em curso · sem comparação' : fmtPct(vp) + ' vs 2025'));
+      const classeTrimestre = (resumoComparativoImportado || qi.i1 < mesAtualQ) ? (vp >= 0 ? 'pos' : 'neg') : '';
       return '<div class="quarter-card">' +
         '<div class="q-label">' + qi.label + '</div>' +
         '<div class="q-val">' + fmtEur(s26) + '</div>' +
@@ -1507,6 +1517,12 @@ async function handleFiles(files) {
       const temArtigo = json.some(function(r) {
         return r && String(r[0] || '').trim().toLowerCase().indexOf('artigo') === 0;
       });
+      const normalizarCabecalho = function(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, ''); };
+      const temResumoComparativo = json.some(function(r) {
+        if (!r) return false;
+        const cab = r.map(normalizarCabecalho);
+        return cab.some(function(v) { return v.indexOf('liq2025') >= 0; }) && cab.some(function(v) { return v.indexOf('liq2026') >= 0; });
+      });
       const temTotalLiq = json.some(function(r) {
         return r && r.some(function(c) {
           return String(c == null ? '' : c).trim().toLowerCase().indexOf('total liq') >= 0;
@@ -1521,9 +1537,10 @@ async function handleFiles(files) {
         json: json,
         temArtigo: temArtigo,
         temTotalLiq: temTotalLiq,
+        temResumoComparativo: temResumoComparativo,
         ano: ano,
         tipo: temArtigo ? 'detalhado' :
-          ((temTotalLiq || nome.indexOf('resumo') >= 0) ? 'resumo' : 'desconhecido')
+          ((temResumoComparativo || temTotalLiq || nome.indexOf('resumo') >= 0) ? 'resumo' : 'desconhecido')
       };
     }));
 
@@ -1555,7 +1572,7 @@ async function handleFiles(files) {
           }
         } else if (item.tipo === 'resumo') {
           const ok = parseResumo(item.json);
-          if (!ok) throw new Error('não foram encontradas linhas Total + Mês + Total Líquido');
+          if (!ok) throw new Error('não foram encontradas linhas mensais com valores líquidos de 2025 e 2026 (ou formato antigo reconhecido)');
           const chip = document.getElementById('chip-resumo');
           if (chip) {
             chip.className = 'file-chip ok';
@@ -1643,40 +1660,80 @@ function numeroDaLinha(linha, indices) {
 }
 
 function parseResumo(rows) {
-  /* Resumo Primavera: [0]="Total" [1]=Mês [2]=Total Líquido. */
-  const new26 = new Array(12).fill(0);
+  /* Suporta o resumo comparativo do Primavera:
+     Mês | Líq. 2025 | Acum. Líq. 2025 | Líq. 2026 | Acum. Líq. 2026 | ...
+     e mantém compatibilidade com o resumo antigo Total | Mês | Total Líquido. */
+  const normalizar = function(v) {
+    return String(v == null ? '' : v).toLowerCase().normalize('NFD')
+      .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  };
   const mesIndex = function(txt) {
-    const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const t = normalizar(txt);
     const nomes = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-    for (let i = 0; i < 12; i++) {
-      if (t === nomes[i] || t.indexOf(nomes[i]) === 0) return i;
-    }
+    for (let i = 0; i < 12; i++) if (t.indexOf(nomes[i]) >= 0) return i;
     return -1;
   };
-
+  const new25 = new Array(12).fill(0);
+  const new26 = new Array(12).fill(0);
   let found = 0;
+  let idx25 = -1, idx26 = -1, headerFound = false;
+
+  (rows || []).forEach(function(r) {
+    if (!r || !r.length) return;
+    const cab = r.map(normalizar);
+    const c25 = cab.findIndex(function(v) { return v.indexOf('liq2025') >= 0 && v.indexOf('acum') < 0; });
+    const c26 = cab.findIndex(function(v) { return v.indexOf('liq2026') >= 0 && v.indexOf('acum') < 0; });
+    if (c25 >= 0 && c26 >= 0) {
+      idx25 = c25;
+      idx26 = c26;
+      headerFound = true;
+      return;
+    }
+  });
+
+  if (headerFound) {
+    (rows || []).forEach(function(r) {
+      if (!r || !r.length) return;
+      const rotulo = String(r[0] == null ? '' : r[0]).trim();
+      if (!/^\\d{1,2}[-/\\s]/.test(rotulo)) return; // ignora cabeçalhos de trimestre e totais
+      const idx = mesIndex(rotulo);
+      if (idx < 0) return;
+      const v25 = numeroVenda(r[idx25]);
+      const v26 = numeroVenda(r[idx26]);
+      new25[idx] = v25;
+      new26[idx] = v26;
+      found++;
+    });
+    if (found >= 1) {
+      data2025 = new25;
+      data2026 = new26;
+      resumoComparativoImportado = true;
+      console.log('parseResumo comparativo: ' + found + ' meses · 2025 ' +
+        new25.reduce(function(a,b){return a+b;},0).toFixed(2) + ' · 2026 ' +
+        new26.reduce(function(a,b){return a+b;},0).toFixed(2));
+      return true;
+    }
+  }
+
+  // Compatibilidade com o formato anterior: [0]="Total" [1]=Mês [2]=Total Líquido.
   (rows || []).forEach(function(r) {
     if (!r || !r.length) return;
     const c0 = String(r[0] == null ? '' : r[0]).trim();
     const c1 = String(r[1] == null ? '' : r[1]).trim();
-    // só "Total" exacto (não "Total Geral", não "Total Liq.")
     if (c0.toLowerCase() !== 'total') return;
     const idx = mesIndex(c1);
     if (idx < 0) return;
-    const val = numeroDaLinha(r, [2, 3, 4, 5, 6, 7, 8]);
-    if (Number.isFinite(val)) {
-      new26[idx] = val;
-      found++;
-    }
+    new26[idx] = numeroDaLinha(r, [2, 3, 4, 5, 6, 7, 8]);
+    found++;
   });
-
   if (found >= 1) {
     data2026 = new26;
-    console.log('parseResumo: ' + found + ' meses · total YTD ' + new26.reduce(function(a,b){return a+b;},0).toFixed(2));
-  } else {
-    console.warn('parseResumo: nenhum mês válido encontrado — dados 2026 mantidos');
+    resumoComparativoImportado = false;
+    console.log('parseResumo antigo: ' + found + ' meses');
+    return true;
   }
-  return found > 0;
+  console.warn('parseResumo: nenhum mês válido encontrado — dados existentes mantidos');
+  return false;
 }
 
 function parseVendas(rows, year) {
