@@ -618,14 +618,14 @@ async function carregarDoSupabase() {
       const idsAtivos = manifestoDetalhe.resumo_2025;
       if (idsAtivos.length) {
         const { data, error } = await sb.from('dashboard_vendas')
-          .select('id,produtos,atualizado_em').in('id', idsAtivos).order('id');
+          .select('id,produtos').in('id', idsAtivos).order('id');
         if (error) throw error;
         detalheSeparado = data || [];
       }
     } else {
       // Compatibilidade com blocos detalhados gravados antes da criação do manifesto.
       const { data, error } = await sb.from('dashboard_vendas')
-        .select('id,produtos,atualizado_em').like('id', 'detalhado-%').order('id');
+        .select('id,produtos').like('id', 'detalhado-%').order('id');
       if (error) throw error;
       detalheSeparado = data || [];
     }
@@ -646,13 +646,9 @@ async function carregarDoSupabase() {
 
     const resumo = resumoSeparado || legado;
     if (!dataAtualizacaoResumo && resumo && resumo.atualizado_em) dataAtualizacaoResumo = resumo.atualizado_em;
-    if (detalheSeparado.length) {
-      detalheSeparado.forEach(function(bloco) {
-        if (bloco.atualizado_em && (!dataAtualizacaoDetalhado || new Date(bloco.atualizado_em) > new Date(dataAtualizacaoDetalhado))) {
-          dataAtualizacaoDetalhado = bloco.atualizado_em;
-        }
-      });
-    } else if (!dataAtualizacaoDetalhado && legado && legado.atualizado_em) {
+    // A data do relatório detalhado fica no manifesto; não é necessário
+    // trazer nem percorrer a data de cada bloco de produtos.
+    if (!dataAtualizacaoDetalhado && legado && legado.atualizado_em) {
       dataAtualizacaoDetalhado = legado.atualizado_em;
     }
     if (resumo) {
