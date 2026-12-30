@@ -73,6 +73,12 @@ body{
 .header-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.4rem;flex-wrap:wrap;gap:.8rem}
 .header-bar h2{font-size:1.35rem;font-weight:700}
 .header-bar .subtitle{font-size:.82rem;color:var(--muted);margin-top:2px}
+.update-status{display:flex;align-items:center;gap:.7rem;padding:.65rem .9rem;border:1px solid rgba(74,222,128,.45);border-radius:12px;background:rgba(18,32,24,.92);box-shadow:0 4px 16px rgba(0,0,0,.18);min-width:245px}
+.update-status-icon{font-size:1.15rem;color:var(--green);line-height:1}
+.update-status-label{font-size:.68rem;color:var(--muted);margin-bottom:2px}
+.update-status-value{font-size:.78rem;font-weight:700;color:var(--text);line-height:1.45}
+.update-status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);margin-left:auto;flex-shrink:0}
+@media(max-width:600px){.update-status{width:100%;min-width:0;justify-content:flex-start}}
 .btn{padding:.45rem .9rem;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:.78rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;transition:all .15s}
 .btn:hover{background:var(--card2);border-color:var(--green2)}
 .btn-primary{background:linear-gradient(135deg,#166534,#15803d);border-color:transparent;color:#fff}
@@ -220,6 +226,15 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div>
         <h2>Visão Geral</h2>
         <div class="subtitle">Desempenho comercial · Evolução 2024 → 2025 → 2026</div>
+      </div>
+      <div class="update-status" id="dashboardUpdateStatus" aria-live="polite">
+        <div class="update-status-icon">↻</div>
+        <div>
+          <div class="update-status-label">Última atualização dos dados</div>
+          <div class="update-status-value" id="updateResumo">Resumo: a consultar</div>
+          <div class="update-status-value" id="updateDetalhado">Detalhado: a consultar</div>
+        </div>
+        <span class="update-status-dot" title="Estado da ligação"></span>
       </div>
     </div>
     <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
@@ -552,6 +567,25 @@ const SUPABASE_URL = 'https://uacadlvvonvriiqdxdfr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_pBZHhN4Faqfr70_2FXqezg_UsqWu9JX';
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+let dataAtualizacaoResumo = null;
+let dataAtualizacaoDetalhado = null;
+
+function formatarDataAtualizacao(valor) {
+  if (!valor) return 'Ainda não atualizado';
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return 'Data indisponível';
+  return data.toLocaleString('pt-PT', {
+    day:'2-digit', month:'2-digit', year:'numeric',
+    hour:'2-digit', minute:'2-digit', hour12:false
+  });
+}
+
+function atualizarIndicadorAtualizacao() {
+  const resumoEl = document.getElementById('updateResumo');
+  const detalheEl = document.getElementById('updateDetalhado');
+  if (resumoEl) resumoEl.textContent = 'Resumo: ' + formatarDataAtualizacao(dataAtualizacaoResumo);
+  if (detalheEl) detalheEl.textContent = 'Detalhado: ' + formatarDataAtualizacao(dataAtualizacaoDetalhado);
+}
 
 async function carregarDoSupabase() {
   try {
@@ -563,6 +597,8 @@ async function carregarDoSupabase() {
     if (erro) throw erro.error;
     const resumoSeparado = resultados[0].data;
     const manifestoDetalhe = resultados[1].data;
+    dataAtualizacaoResumo = resumoSeparado && resumoSeparado.atualizado_em ? resumoSeparado.atualizado_em : null;
+    dataAtualizacaoDetalhado = manifestoDetalhe && manifestoDetalhe.atualizado_em ? manifestoDetalhe.atualizado_em : null;
     const historicos = await sb.from('dashboard_vendas')
       .select('id,resumo_2025').in('id', ['historico-2023','historico-2024','historico-2025']);
     if (historicos.error) throw historicos.error;
@@ -609,6 +645,16 @@ async function carregarDoSupabase() {
     }
 
     const resumo = resumoSeparado || legado;
+    if (!dataAtualizacaoResumo && resumo && resumo.atualizado_em) dataAtualizacaoResumo = resumo.atualizado_em;
+    if (detalheSeparado.length) {
+      detalheSeparado.forEach(function(bloco) {
+        if (bloco.atualizado_em && (!dataAtualizacaoDetalhado || new Date(bloco.atualizado_em) > new Date(dataAtualizacaoDetalhado))) {
+          dataAtualizacaoDetalhado = bloco.atualizado_em;
+        }
+      });
+    } else if (!dataAtualizacaoDetalhado && legado && legado.atualizado_em) {
+      dataAtualizacaoDetalhado = legado.atualizado_em;
+    }
     if (resumo) {
       if (Array.isArray(resumo.resumo_2025) && resumo.resumo_2025.length === 12) {
         const sum25 = resumo.resumo_2025.reduce(function(a,b){ return a + (Number(b)||0); }, 0);
@@ -663,10 +709,13 @@ async function carregarDoSupabase() {
       reaplicarFamilias();
       atualizarMatriz2026DeProdutos();
     }
+    atualizarIndicadorAtualizacao();
     console.log('Dados carregados do Supabase', {
       resumo: !!resumo,
       blocosDetalhados: detalheSeparado.length,
-      produtos: produtosGuardados.length
+      produtos: produtosGuardados.length,
+      atualizadoResumo: dataAtualizacaoResumo,
+      atualizadoDetalhado: dataAtualizacaoDetalhado
     });
     return !!(resumo || manifestoDetalhe || detalheSeparado.length || legado);
   } catch (e) {
@@ -714,6 +763,9 @@ async function gravarNoSupabase(opcoes) {
       });
       if (erroManifesto) throw erroManifesto;
     }
+    if (salvarResumo) dataAtualizacaoResumo = atualizadoEm;
+    if (salvarDetalhado) dataAtualizacaoDetalhado = atualizadoEm;
+    atualizarIndicadorAtualizacao();
     console.log('Relatórios gravados separadamente no Supabase', {
       resumo: salvarResumo,
       detalhado: salvarDetalhado,
