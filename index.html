@@ -1607,6 +1607,8 @@ function renderComparativos() {
   const d24 = typeof data2024 !== 'undefined' ? data2024 : new Array(12).fill(0);
   const d23 = typeof data2023 !== 'undefined' ? data2023 : new Array(12).fill(0);
   const mesAtual = new Date().getMonth(); // índice do mês em curso
+  // Em dezembro, o ano já está fechado para o comparativo anual.
+  const limiteComparacao = mesAtual === 11 ? 12 : mesAtual;
   const grafico2026 = data2026.map(function(v, i) { return i > mesAtual ? null : v; });
   // Anos fechados apresentam os 12 meses; apenas 2026 acompanha o mês atual.
   const grafico2025 = data2025;
@@ -1617,7 +1619,7 @@ function renderComparativos() {
     data: {
       labels: MESES_ABREV,
       datasets: [
-        { label: '2026 (mês atual parcial)', data: grafico2026, backgroundColor: 'rgba(34,197,94,.85)', borderRadius: 4 },
+        { label: mesAtual === 11 ? '2026' : '2026 (mês atual parcial)', data: grafico2026, backgroundColor: 'rgba(34,197,94,.85)', borderRadius: 4 },
         { label: '2025', data: grafico2025, backgroundColor: 'rgba(249,115,22,.75)', borderRadius: 4 },
         { label: '2024', data: grafico2024, backgroundColor: 'rgba(96,165,250,.75)', borderRadius: 4 },
         { label: '2023', data: grafico2023, backgroundColor: 'rgba(168,130,220,.75)', borderRadius: 4 }
@@ -1644,11 +1646,11 @@ function renderComparativos() {
   if (tbody) {
     tbody.innerHTML = MESES.map(function(m, i) {
       const v26 = data2026[i] || 0, v25 = data2025[i] || 0, v24 = d24[i] || 0, v23 = d23[i] || 0;
-      const comparar = i < mesAtual; // apenas meses completos
+      const comparar = i < limiteComparacao; // meses completos; dezembro compara o ano fechado
       const d1 = v26 - v25, p1 = v25 ? (d1 / v25 * 100) : 0;
       const d2 = v26 - v24, p2 = v24 ? (d2 / v24 * 100) : 0;
       const d3 = v26 - v23, p3 = v23 ? (d3 / v23 * 100) : 0;
-      const indiceAcum26 = i < mesAtual ? i : mesAtual - 1;
+      const indiceAcum26 = i < limiteComparacao ? i : limiteComparacao - 1;
       const acum26Visivel = indiceAcum26 >= 0 ? fmtEur(acum2026[indiceAcum26]) : '—';
       // Os acumulados dos anos fechados seguem o mês da linha, incluindo dezembro.
       const acum25Visivel = fmtEur(acum2025[i]);
@@ -1661,7 +1663,7 @@ function renderComparativos() {
       const variacao23 = comparar ? fmtEur(d3) : '—';
       const percentagem23 = comparar ? fmtPct(p3) : '—';
       return '<tr>' +
-        '<td>' + m + (i === mesAtual ? ' *' : '') + '</td>' +
+        '<td>' + m + (i === mesAtual && mesAtual !== 11 ? ' *' : '') + '</td>' +
         '<td>' + fmtEur(v26) + '</td><td>' + fmtEur(v25) + '</td><td>' + fmtEur(v24) + '</td><td>' + fmtEur(v23) + '</td>' +
         '<td class="' + (comparar ? (d1 >= 0 ? 'pos' : 'neg') : '') + '">' + variacao + '</td>' +
         '<td class="' + (comparar ? (p1 >= 0 ? 'pos' : 'neg') : '') + '">' + percentagem + '</td>' +
