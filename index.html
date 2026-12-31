@@ -1440,6 +1440,22 @@ function excluirDoTop(p) {
   return false;
 }
 
+// Produtos vendidos por peso ou comprimento não entram no Top Seller geral.
+// Continuam visíveis quando o utilizador escolhe explicitamente uma subcategoria.
+function excluirUnidadeNaoUnitariaDoGeral(p) {
+  if (!p || (typeof subfamiliaAtual !== 'undefined' && subfamiliaAtual !== 'ALL')) return false;
+  const codigo = String(p.codigo || '').trim();
+  const nome = String(p.nome || '').trim().toLocaleLowerCase('pt-PT');
+  const unidade = String(p.unidade || p.unidadeVenda || p.unidade_venda || '').trim()
+    .toLocaleLowerCase('pt-PT').replace(/\s+/g, '');
+  const unidadesPesoComprimento = /^(kg|kgs|quilo|quilos|quilograma|quilogramas|kgr|g|gr|grama|gramas|m|mt|mts|metro|metros|ml|cm)$/;
+  if (unidadesPesoComprimento.test(unidade)) return true;
+  // Salvaguarda para estes artigos enquanto os dados antigos ainda não têm a unidade guardada.
+  if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103') return true;
+  if (/^mel[aã]o$/.test(nome) || /^laranja$/.test(nome)) return true;
+  return false;
+}
+
 function renderTopsellers() {
   if (typeof reaplicarFamilias === 'function') reaplicarFamilias();
 
@@ -1476,7 +1492,8 @@ function renderTopsellers() {
     // e distorce o ranking. Ao selecionar a família 05, os artigos continuam visíveis.
     const excluirSementesDoGeral = familiaAtual === 'ALL' && String(p.familia || '').replace(/^0/, '') === '5';
     const excluirHorticulasDoGeral = familiaAtual === 'ALL' && String(p.subfamilia || '').trim().toUpperCase() === 'HORTICULAS';
-    return !excluirDoTop(p) && !excluirSementesDoGeral && !excluirHorticulasDoGeral && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
+    return !excluirDoTop(p) && !excluirSementesDoGeral && !excluirHorticulasDoGeral &&
+      !excluirUnidadeNaoUnitariaDoGeral(p) && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
   });
 
   const contadorEl = document.getElementById('familiaContagem');
@@ -1499,8 +1516,9 @@ function renderTopsellers() {
 
   function item(p, i, isVal) {
     const subLabel = p.subfamilia ? (' · ' + p.subfamilia) : '';
+    const unidadeLabel = String(p.unidade || p.unidadeVenda || 'un').trim();
     const meta = ((FAMILIAS && FAMILIAS[p.familia]) || p.familia) + subLabel + ' · ' +
-      (isVal ? (typeof fmtEur === 'function' ? fmtEur(p.val2026) : p.val2026) : ((p.qtd2026 || 0).toLocaleString('pt-PT') + ' un'));
+      (isVal ? (typeof fmtEur === 'function' ? fmtEur(p.val2026) : p.val2026) : ((p.qtd2026 || 0).toLocaleString('pt-PT') + ' ' + unidadeLabel));
     const pct = Math.min(100, ((isVal ? p.val2026 / maxV : p.qtd2026 / maxQ) * 100));
     const safeName = String(p.nome || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return '<li class="rank-item" onclick="selectProduct(\'' + safeName + '\')">' +
@@ -1531,6 +1549,7 @@ function renderTopsellers() {
     const sub = p.subfamilia || '';
     // No Top Seller geral, excluir HORTICULAS mesmo que algum artigo esteja mal classificado na família.
     if (!useSub && String(sub).trim().toUpperCase() === 'HORTICULAS') return;
+    if (excluirUnidadeNaoUnitariaDoGeral(p)) return;
     // Ao visualizar uma família, não criar a fatia '(sem sub)' para registos sem subfamília atribuída.
     if (useSub && !sub) return;
     if (typeof subfamiliaAtual !== 'undefined' && subfamiliaAtual !== 'ALL' && sub !== subfamiliaAtual) return;
@@ -2166,7 +2185,7 @@ function parseVendas(rows, year) {
       bufferLojas = [];
       if (currentArtigo && !map[currentArtigo]) {
         map[currentArtigo] = {
-          nome: currentNome, codigo: currentArtigo,
+          nome: currentNome, codigo: currentArtigo, unidade: '',
           qtd: 0, val: 0, mensal: new Array(12).fill(0),
           mensalQtd: new Array(12).fill(0), porLoja: {}
         };
@@ -2185,10 +2204,12 @@ function parseVendas(rows, year) {
       ? resolverLoja(c0)
       : (typeof LOJA_CODIGO !== 'undefined' ? LOJA_CODIGO[c0] : null);
     if (lojaNome && currentArtigo) {
-      // colunas: [cod, , qtd, bruto, 'UN', desc, liquido, ...]
+      // colunas: [cod, , qtd, bruto, unidade, desc, liquido, ...]
       const qtd = n(r[2]);
       const val = numeroDaLinha(r, [6, 5, 3]);
-      bufferLojas.push({ loja: lojaNome, qtd: qtd, val: val });
+      const unidade = String(r[4] == null ? '' : r[4]).trim();
+      if (unidade && map[currentArtigo] && !map[currentArtigo].unidade) map[currentArtigo].unidade = unidade;
+      bufferLojas.push({ loja: lojaNome, qtd: qtd, val: val, unidade: unidade });
       return;
     }
 
@@ -2243,7 +2264,7 @@ function parseVendas(rows, year) {
       let fam = typeof familiaFromCodigo === 'function' ? familiaFromCodigo(p.codigo) : '08';
       if (typeof isServico === 'function' && isServico(p.nome)) fam = '09';
       return {
-        nome: p.nome, codigo: p.codigo, familia: fam,
+        nome: p.nome, codigo: p.codigo, familia: fam, unidade: p.unidade || '',
         qtd2026: p.qtd, val2026: p.val,
         qtd2025: 0, val2025: 0,
         mensal2026: p.mensal, mensal2025: new Array(12).fill(0),
@@ -2277,6 +2298,7 @@ function parseVendas(rows, year) {
         return p.codigo === p25.codigo || p.nome === p25.nome;
       });
       if (found) {
+        if (!found.unidade && p25.unidade) found.unidade = p25.unidade;
         found.qtd2025 = p25.qtd;
         found.val2025 = p25.val;
         found.mensal2025 = p25.mensal;
@@ -2303,7 +2325,7 @@ function parseVendas(rows, year) {
           };
         });
         produtos.push({
-          nome: p25.nome, codigo: p25.codigo, familia: fam,
+          nome: p25.nome, codigo: p25.codigo, familia: fam, unidade: p25.unidade || '',
           qtd2026: 0, val2026: 0, qtd2025: p25.qtd, val2025: p25.val,
           mensal2026: new Array(12).fill(0), mensal2025: p25.mensal,
           mensalQtd2026: new Array(12).fill(0), mensalQtd2025: p25.mensalQtd,
