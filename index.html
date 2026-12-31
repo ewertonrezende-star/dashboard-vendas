@@ -1448,7 +1448,7 @@ function excluirUnidadeNaoUnitariaDoGeral(p) {
   const nome = String(p.nome || '').trim().toLocaleLowerCase('pt-PT');
   const unidade = String(p.unidade || p.unidadeVenda || p.unidade_venda || '').trim()
     .toLocaleLowerCase('pt-PT').replace(/\s+/g, '');
-  const unidadesPesoComprimento = /^(kg|kgs|quilo|quilos|quilograma|quilogramas|kgr|g|gr|grama|gramas|m|mt|mts|metro|metros|ml|cm)$/;
+  const unidadesPesoComprimento = /^(kg|kgs|quilo|quilos|quilograma|quilogramas|kgr|m|mt|mts|metro|metros)$/;
   if (unidadesPesoComprimento.test(unidade)) return true;
   // Salvaguarda para estes artigos enquanto os dados antigos ainda não têm a unidade guardada.
   if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103') return true;
