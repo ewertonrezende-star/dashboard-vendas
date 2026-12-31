@@ -1608,9 +1608,10 @@ function renderComparativos() {
   const d23 = typeof data2023 !== 'undefined' ? data2023 : new Array(12).fill(0);
   const mesAtual = new Date().getMonth(); // índice do mês em curso
   const grafico2026 = data2026.map(function(v, i) { return i > mesAtual ? null : v; });
-  const grafico2025 = data2025.map(function(v, i) { return i >= mesAtual ? null : v; });
-  const grafico2024 = d24.map(function(v, i) { return i >= mesAtual ? null : v; });
-  const grafico2023 = d23.map(function(v, i) { return i >= mesAtual ? null : v; });
+  // Anos fechados apresentam os 12 meses; apenas 2026 acompanha o mês atual.
+  const grafico2025 = data2025;
+  const grafico2024 = d24;
+  const grafico2023 = d23;
   chartComp = new Chart(document.getElementById('chartComp').getContext('2d'), {
     type: 'bar',
     data: {
@@ -1647,11 +1648,12 @@ function renderComparativos() {
       const d1 = v26 - v25, p1 = v25 ? (d1 / v25 * 100) : 0;
       const d2 = v26 - v24, p2 = v24 ? (d2 / v24 * 100) : 0;
       const d3 = v26 - v23, p3 = v23 ? (d3 / v23 * 100) : 0;
-      const indiceAcum = i < mesAtual ? i : mesAtual - 1;
-      const acum26Visivel = indiceAcum >= 0 ? fmtEur(acum2026[indiceAcum]) : '—';
-      const acum25Visivel = indiceAcum >= 0 ? fmtEur(acum2025[indiceAcum]) : '—';
-      const acum24Visivel = indiceAcum >= 0 ? fmtEur(acum2024[indiceAcum]) : '—';
-      const acum23Visivel = indiceAcum >= 0 ? fmtEur(acum2023[indiceAcum]) : '—';
+      const indiceAcum26 = i < mesAtual ? i : mesAtual - 1;
+      const acum26Visivel = indiceAcum26 >= 0 ? fmtEur(acum2026[indiceAcum26]) : '—';
+      // Os acumulados dos anos fechados seguem o mês da linha, incluindo dezembro.
+      const acum25Visivel = fmtEur(acum2025[i]);
+      const acum24Visivel = fmtEur(acum2024[i]);
+      const acum23Visivel = fmtEur(acum2023[i]);
       const variacao = comparar ? fmtEur(d1) : '—';
       const percentagem = comparar ? fmtPct(p1) : '—';
       const variacao24 = comparar ? fmtEur(d2) : '—';
