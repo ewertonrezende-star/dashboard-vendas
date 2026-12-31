@@ -1474,8 +1474,9 @@ function renderTopsellers() {
   const listaRank = lista.filter(function(p) {
     // No Top Seller geral, excluir a família 05 (Sementes), que inclui pés/plantas
     // e distorce o ranking. Ao selecionar a família 05, os artigos continuam visíveis.
-    const excluirSementesDoGeral = familiaAtual === 'ALL' && String(p.familia || '') === '05';
-    return !excluirDoTop(p) && !excluirSementesDoGeral && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
+    const excluirSementesDoGeral = familiaAtual === 'ALL' && String(p.familia || '').replace(/^0/, '') === '5';
+    const excluirHorticulasDoGeral = familiaAtual === 'ALL' && String(p.subfamilia || '').trim().toUpperCase() === 'HORTICULAS';
+    return !excluirDoTop(p) && !excluirSementesDoGeral && !excluirHorticulasDoGeral && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
   });
 
   const contadorEl = document.getElementById('familiaContagem');
@@ -1528,6 +1529,8 @@ function renderTopsellers() {
     const fam = p.familia || '08';
     if (familiaAtual !== 'ALL' && fam !== familiaAtual) return;
     const sub = p.subfamilia || '';
+    // No Top Seller geral, excluir HORTICULAS mesmo que algum artigo esteja mal classificado na família.
+    if (!useSub && String(sub).trim().toUpperCase() === 'HORTICULAS') return;
     // Ao visualizar uma família, não criar a fatia '(sem sub)' para registos sem subfamília atribuída.
     if (useSub && !sub) return;
     if (typeof subfamiliaAtual !== 'undefined' && subfamiliaAtual !== 'ALL' && sub !== subfamiliaAtual) return;
