@@ -1528,6 +1528,8 @@ function renderTopsellers() {
     const fam = p.familia || '08';
     if (familiaAtual !== 'ALL' && fam !== familiaAtual) return;
     const sub = p.subfamilia || '';
+    // Ao visualizar uma família, não criar a fatia '(sem sub)' para registos sem subfamília atribuída.
+    if (useSub && !sub) return;
     if (typeof subfamiliaAtual !== 'undefined' && subfamiliaAtual !== 'ALL' && sub !== subfamiliaAtual) return;
     let v = p.val2026 || 0;
     if (lojaAtual !== 'ALL') {
