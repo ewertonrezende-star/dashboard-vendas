@@ -1451,7 +1451,7 @@ function excluirUnidadeNaoUnitariaDoGeral(p) {
   const unidadesPesoComprimento = /^(kg|kgs|quilo|quilos|quilograma|quilogramas|kgr|m|mt|mts|metro|metros)$/;
   if (unidadesPesoComprimento.test(unidade)) return true;
   // Salvaguarda para estes artigos enquanto os dados antigos ainda não têm a unidade guardada.
-  if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103') return true;
+  if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103' || codigo === '9281') return true;
   if (/^mel[aã]o$/.test(nome) || /^laranja$/.test(nome)) return true;
   return false;
 }
@@ -1516,7 +1516,7 @@ function renderTopsellers() {
 
   function item(p, i, isVal) {
     const subLabel = p.subfamilia ? (' · ' + p.subfamilia) : '';
-    const unidadeLabel = String(p.unidade || p.unidadeVenda || 'un').trim();
+    const unidadeLabel = String(String(p.codigo || '').trim() === '9281' ? 'm' : (p.unidade || p.unidadeVenda || 'un')).trim();
     const meta = ((FAMILIAS && FAMILIAS[p.familia]) || p.familia) + subLabel + ' · ' +
       (isVal ? (typeof fmtEur === 'function' ? fmtEur(p.val2026) : p.val2026) : ((p.qtd2026 || 0).toLocaleString('pt-PT') + ' ' + unidadeLabel));
     const pct = Math.min(100, ((isVal ? p.val2026 / maxV : p.qtd2026 / maxQ) * 100));
