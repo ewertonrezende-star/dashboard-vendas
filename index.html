@@ -1445,15 +1445,17 @@ function excluirDoTop(p) {
 function excluirUnidadeNaoUnitariaDoGeral(p) {
   if (!p || (typeof subfamiliaAtual !== 'undefined' && subfamiliaAtual !== 'ALL')) return false;
   const codigo = String(p.codigo || '').trim();
+  const codigoNumerico = codigo.replace(/\D/g, '');
   const nome = String(p.nome || '').trim().toLocaleLowerCase('pt-PT');
+  const nomeNormalizado = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const unidade = String(p.unidade || p.unidadeVenda || p.unidade_venda || '').trim()
     .toLocaleLowerCase('pt-PT').replace(/\s+/g, '');
   const unidadesPesoComprimento = /^(kg|kgs|quilo|quilos|quilograma|quilogramas|kgr|m|mt|mts|metro|metros)$/;
   if (unidadesPesoComprimento.test(unidade)) return true;
-  // Salvaguarda para estes artigos enquanto os dados antigos ainda não têm a unidade guardada.
-  if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103' || codigo === '9281') return true;
-  // Identificação adicional pela descrição: alguns relatórios podem trazer o código com formato diferente.
-  if (nome.includes('tubo polietileno 1/2') && nome.includes('cac01003')) return true;
+  // Salvaguarda por código, mesmo quando o relatório acrescenta zeros ou pontuação.
+  if (['82300011', '82300012', '60400103', '9281'].includes(codigoNumerico)) return true;
+  // Identificação pela descrição para o tubo CAC01003, independentemente da formatação.
+  if (nomeNormalizado.includes('tubo polietileno 1 2') && nomeNormalizado.includes('cac01003')) return true;
   if (/^mel[aã]o$/.test(nome) || /^laranja$/.test(nome)) return true;
   return false;
 }
