@@ -1452,6 +1452,8 @@ function excluirUnidadeNaoUnitariaDoGeral(p) {
   if (unidadesPesoComprimento.test(unidade)) return true;
   // Salvaguarda para estes artigos enquanto os dados antigos ainda não têm a unidade guardada.
   if (codigo === '82300011' || codigo === '82300012' || codigo === '60400103' || codigo === '9281') return true;
+  // Identificação adicional pela descrição: alguns relatórios podem trazer o código com formato diferente.
+  if (nome.includes('tubo polietileno 1/2') && nome.includes('cac01003')) return true;
   if (/^mel[aã]o$/.test(nome) || /^laranja$/.test(nome)) return true;
   return false;
 }
