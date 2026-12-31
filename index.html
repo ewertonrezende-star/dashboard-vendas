@@ -1472,7 +1472,10 @@ function renderTopsellers() {
   }
 
   const listaRank = lista.filter(function(p) {
-    return !excluirDoTop(p) && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
+    // No Top Seller geral, excluir a família 05 (Sementes), que inclui pés/plantas
+    // e distorce o ranking. Ao selecionar a família 05, os artigos continuam visíveis.
+    const excluirSementesDoGeral = familiaAtual === 'ALL' && String(p.familia || '') === '05';
+    return !excluirDoTop(p) && !excluirSementesDoGeral && ((p.val2026 || 0) > 0 || (p.qtd2026 || 0) > 0);
   });
 
   const contadorEl = document.getElementById('familiaContagem');
@@ -1484,6 +1487,7 @@ function renderTopsellers() {
     if (lojaAtual !== 'ALL' && comLoja === 0) {
       msg += ' — sem dados por loja (carregue vendas detalhadas 2026)';
     }
+    if (familiaAtual === 'ALL') msg += ' · Família 05 Sementes excluída do Top Seller geral';
     contadorEl.textContent = msg;
   }
 
